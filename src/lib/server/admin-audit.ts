@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { randomUUID } from 'crypto';
+import type { Transaction } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
 import type { AdminIdentity } from '@/lib/server/admin-auth';
 
@@ -27,7 +28,14 @@ export type AuditAction =
   | 'ADMIN_REFUND'
   | 'CREATE_SOLUTION_DEFINITION'
   | 'UPDATE_SOLUTION_DEFINITION'
-  | 'DELETE_SOLUTION_DEFINITION';
+  | 'DELETE_SOLUTION_DEFINITION'
+  | 'RIDER_DOCUMENT_REVIEWED'
+  | 'RIDER_CORRECTIONS_REQUESTED'
+  | 'RIDER_APPLICATION_APPROVED'
+  | 'RIDER_APPLICATION_REJECTED'
+  | 'RIDER_ACCOUNT_SUSPENDED'
+  | 'RIDER_ACCOUNT_REACTIVATED'
+  | 'RIDER_REQUIREMENTS_UPDATED';
 
 export async function writeAuditLog({ admin, action, targetType, targetId, reason, success, metadata = {}, requestId = `req_${randomUUID()}` }: {
   admin: AdminIdentity;
@@ -52,6 +60,30 @@ export async function writeAuditLog({ admin, action, targetType, targetId, reaso
     metadata,
   });
   return requestId;
+}
+
+export function writeAuditLogInTransaction(transaction: Transaction, input: {
+  admin: AdminIdentity;
+  action: AuditAction;
+  targetType: string;
+  targetId: string;
+  reason: string;
+  success: boolean;
+  metadata?: Record<string, unknown>;
+}) {
+  const requestId = `req_${randomUUID()}`;
+  transaction.create(getAdminDb().collection('adminAuditLogs').doc(requestId), {
+    adminUid: input.admin.uid,
+    adminEmail: input.admin.email || null,
+    action: input.action,
+    targetType: input.targetType,
+    targetId: input.targetId,
+    reason: input.reason,
+    timestamp: new Date(),
+    requestId,
+    success: input.success,
+    metadata: input.metadata || {},
+  });
 }
 
 export async function writeSecurityAuditLog({

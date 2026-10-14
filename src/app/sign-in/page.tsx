@@ -53,7 +53,7 @@ export default function SignInPage() {
     if (loading) return;
 
     if (user && !hasRouted.current) {
-      if (firebaseUser && !firebaseUser.emailVerified) {
+      if (firebaseUser && !firebaseUser.emailVerified && !seller) {
         router.replace(`/sign-up/verify?email=${encodeURIComponent(firebaseUser.email || '')}&send=needed`);
         hasRouted.current = false;
         return;
@@ -90,7 +90,9 @@ export default function SignInPage() {
             hasRouted.current = false;
             return;
           }
-          router.replace('/');
+          router.replace(seller && ['approved', 'active'].includes(seller.status)
+            ? '/dashboard'
+            : seller ? '/seller/application-status' : '/');
         }
       };
 

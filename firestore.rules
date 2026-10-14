@@ -83,7 +83,8 @@ service cloud.firestore {
     }
 
     function hasNoSellerSecretCredential(data) {
-      return !(data.customization is map)
+      return !data.keys().hasAny(['customization'])
+        || !(data.customization is map)
         || !data.customization.keys().hasAny(['paymentGateway'])
         || !(data.customization.paymentGateway is map)
         || !('secretKey' in data.customization.paymentGateway);
@@ -855,6 +856,11 @@ service cloud.firestore {
         );
         allow write: if false;
       }
+    }
+
+    match /riderProfiles/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
     }
 
     /*

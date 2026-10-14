@@ -41,6 +41,9 @@ export async function requireApprovedRider(identity: DecodedIdToken) {
   if (rider.data()?.status !== 'approved') {
     throw new AuthorizationError('Rider approval is required for this action.');
   }
+  if (rider.data()?.accountStatus === 'suspended' || rider.data()?.accountStatus === 'inactive') {
+    throw new AuthorizationError('This rider account is not active.');
+  }
 
   return rider;
 }

@@ -130,6 +130,72 @@ test('users cannot read or update another user profile', async () => {
   await assertFails(updateDoc(doc(db, 'users', 'user-b'), { email: 'changed@example.test' }));
 });
 
+test('unverified existing sellers can read their dashboard data without creating account records', async () => {
+  const db = environment.authenticatedContext('unverified-seller', {
+    email: 'seller@example.test',
+    email_verified: false,
+  }).firestore();
+
+  await environment.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'sellers', 'existing-seller'), {
+      userId: 'unverified-seller',
+      status: 'active',
+      name: 'Existing Store',
+    });
+    await setDoc(doc(context.firestore(), 'sellers', 'existing-seller', 'customers', 'customer-1'), {
+      name: 'Seller customer',
+    });
+    await setDoc(doc(context.firestore(), 'sellers', 'existing-seller', 'suppliers', 'supplier-1'), {
+      name: 'Seller supplier',
+    });
+    await setDoc(doc(context.firestore(), 'sellers', 'existing-seller', 'orders', 'order-1'), {
+      buyerId: 'buyer-1',
+      total: 100,
+    });
+    await setDoc(doc(context.firestore(), 'sellers', 'existing-seller', 'repairRequests', 'repair-1'), {
+      sellerId: 'existing-seller',
+      description: 'Repair request',
+    });
+    await setDoc(doc(context.firestore(), 'sellers', 'existing-seller', 'stockAdjustments', 'adjustment-1'), {
+      productId: 'product-1',
+      quantity: 1,
+    });
+    await setDoc(doc(context.firestore(), 'sellers', 'existing-seller', 'payoutMethods', 'payout-1'), {
+      type: 'bank',
+    });
+    await setDoc(doc(context.firestore(), 'sellers', 'existing-seller', 'purchaseOrders', 'purchase-1'), {
+      status: 'draft',
+    });
+    await setDoc(doc(context.firestore(), 'sellers', 'existing-seller', 'messages', 'message-1'), {
+      senderId: 'buyer-1',
+    });
+    await setDoc(doc(context.firestore(), 'sellers', 'existing-seller', 'products', 'product-1'), {
+      sellerId: 'existing-seller',
+      name: 'Product',
+    });
+  });
+  await assertSucceeds(getDoc(doc(db, 'sellers', 'existing-seller')));
+  await assertSucceeds(getDocs(collection(db, 'sellers', 'existing-seller', 'customers')));
+  await assertSucceeds(getDocs(collection(db, 'sellers', 'existing-seller', 'suppliers')));
+  await assertSucceeds(getDocs(collection(db, 'sellers', 'existing-seller', 'orders')));
+  await assertSucceeds(getDocs(collection(db, 'sellers', 'existing-seller', 'repairRequests')));
+  await assertSucceeds(getDocs(collection(db, 'sellers', 'existing-seller', 'stockAdjustments')));
+  await assertSucceeds(getDocs(collection(db, 'sellers', 'existing-seller', 'payoutMethods')));
+  await assertSucceeds(getDocs(collection(db, 'sellers', 'existing-seller', 'purchaseOrders')));
+  await assertSucceeds(getDocs(collection(db, 'sellers', 'existing-seller', 'messages')));
+  await assertSucceeds(getDocs(collection(db, 'sellers', 'existing-seller', 'products')));
+  await assertFails(setDoc(doc(db, 'users', 'unverified-seller'), {
+    id: 'unverified-seller',
+    email: 'seller@example.test',
+    roles: { buyer: true, seller: false, rider: false, admin: false },
+  }));
+  await assertFails(setDoc(doc(db, 'sellers', 'new-seller'), {
+    userId: 'unverified-seller',
+    status: 'pending',
+    name: 'New Store',
+  }));
+});
+
 test('Super Admin Firestore access requires the trusted role, verified email and TOTP factor', async () => {
   const admin = superAdminDb('admin-a');
   const missingMfa = environment.authenticatedContext('admin-no-mfa', {
@@ -154,6 +220,26 @@ test('Super Admin Firestore access requires the trusted role, verified email and
   await assertFails(getDoc(doc(missingMfa, 'users', 'user-b')));
   await assertFails(getDoc(doc(legacyClaim, 'adminAuditLogs', 'audit-entry')));
   await assertFails(getDoc(doc(unverified, 'adminAuditLogs', 'audit-entry')));
+});
+
+test('riders may read only their own profile and cannot write review state', async () => {
+  const buyer = userDb('user-a');
+  const admin = superAdminDb('admin-a');
+  await environment.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'riderProfiles', 'user-a'), {
+      userId: 'user-a',
+      status: 'pending',
+    });
+  });
+  await assertSucceeds(getDoc(doc(buyer, 'riderProfiles', 'user-a')));
+  await assertFails(getDoc(doc(buyer, 'riderProfiles', 'user-b')));
+  await assertFails(setDoc(doc(buyer, 'riderProfiles', 'user-a'), {
+    userId: 'user-a',
+    status: 'approved',
+    roles: { rider: true },
+  }));
+  await assertFails(getDoc(doc(admin, 'riderProfiles', 'user-a')));
+  await assertFails(setDoc(doc(admin, 'riderProfiles', 'user-a'), { status: 'approved' }));
 });
 
 test('users cannot grant themselves the Super Admin profile role', async () => {

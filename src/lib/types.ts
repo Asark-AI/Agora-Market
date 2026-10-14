@@ -279,7 +279,7 @@ export type User = {
   capabilities?: UserCapabilities;
 };
 
-export type CapabilityStatus = 'pending' | 'under_review' | 'approved' | 'rejected' | 'suspended' | 'deactivated';
+export type CapabilityStatus = 'pending' | 'under_review' | 'changes_requested' | 'approved' | 'rejected' | 'suspended' | 'deactivated';
 
 export type UserCapabilities = {
   buyer?: boolean;

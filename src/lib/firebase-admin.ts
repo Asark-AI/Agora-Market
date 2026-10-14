@@ -15,17 +15,20 @@ function getAdminApp() {
   }
 
   const projectId = process.env.FIREBASE_ADMIN_PROJECT_ID || process.env.FIREBASE_PROJECT_ID;
+  const storageBucket = process.env.FIREBASE_ADMIN_STORAGE_BUCKET || process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
   const clientEmail = process.env.FIREBASE_ADMIN_CLIENT_EMAIL;
   const privateKey = process.env.FIREBASE_ADMIN_PRIVATE_KEY?.replace(/\\n/g, '\n');
 
   if (clientEmail && privateKey && projectId) {
     adminApp = initializeApp({
       credential: cert({ projectId, clientEmail, privateKey }),
+      ...(storageBucket ? { storageBucket } : {}),
     });
   } else {
     adminApp = initializeApp({
       credential: applicationDefault(),
       ...(projectId ? { projectId } : {}),
+      ...(storageBucket ? { storageBucket } : {}),
     });
   }
 

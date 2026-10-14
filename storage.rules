@@ -16,7 +16,6 @@ service firebase.storage {
 
     function isSellerOwner(sellerId) {
       return request.auth != null
-        && request.auth.token.email_verified == true
         && !hasSuperAdminRole()
         && !hasLegacySuperAdminClaim()
         && firestore.get(/databases/(default)/documents/sellers/$(sellerId)).data.userId == request.auth.uid;
@@ -34,6 +33,10 @@ service firebase.storage {
       allow read: if true;
       allow create, update: if isSellerOwner(sellerId) && validSellerMedia();
       allow delete: if isSellerOwner(sellerId);
+    }
+
+    match /rider-private/{uid}/{documentId} {
+      allow read, write: if false;
     }
 
     match /{allPaths=**} {

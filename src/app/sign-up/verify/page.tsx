@@ -16,7 +16,7 @@ export default function VerifySignupEmailPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { toast } = useToast();
-  const { firebaseUser, refreshAuthProfile } = useAuth();
+  const { firebaseUser, seller, refreshAuthProfile } = useAuth();
   const email = searchParams.get('email') || firebaseUser?.email || auth?.currentUser?.email || '';
   const sendStatus = searchParams.get('send');
   const [verificationMethod, setVerificationMethod] = useState<'code' | 'link'>(searchParams.get('method') === 'link' ? 'link' : 'code');
@@ -37,7 +37,10 @@ export default function VerifySignupEmailPage() {
     return () => window.clearInterval(timer);
   }, [cooldown]);
 
-  const establishVerifiedSession = useCallback(async (currentUser: NonNullable<typeof firebaseUser>) => {
+  const establishMarketplaceSession = useCallback(async (
+    currentUser: NonNullable<typeof firebaseUser>,
+    emailConfirmed: boolean,
+  ) => {
     await currentUser.getIdToken(true);
     const tokenResult = await currentUser.getIdTokenResult();
     if (tokenResult.claims.role === 'super_admin' || tokenResult.claims.superAdmin === true) {
@@ -55,8 +58,13 @@ export default function VerifySignupEmailPage() {
 
     await refreshAuthProfile(currentUser);
     const currentSeller = useAuthStore.getState().seller;
-    toast({ title: 'Email confirmed', description: 'Your Agora account is ready.' });
-    router.replace(currentSeller && ['approved', 'active'].includes(currentSeller.status) ? '/dashboard' : '/');
+    toast({
+      title: emailConfirmed ? 'Email confirmed' : 'You are signed in',
+      description: emailConfirmed ? 'Your Agora account is ready.' : 'Your Seller Center is ready.',
+    });
+    router.replace(currentSeller
+      ? ['approved', 'active'].includes(currentSeller.status) ? '/dashboard' : '/seller/application-status'
+      : '/');
   }, [refreshAuthProfile, router, toast]);
 
   const checkVerification = useCallback(async (showPendingMessage = true) => {
@@ -77,7 +85,7 @@ export default function VerifySignupEmailPage() {
         return;
       }
 
-      await establishVerifiedSession(currentUser);
+      await establishMarketplaceSession(currentUser, true);
     } catch (error) {
       console.error('Email verification check failed:', error);
       setCheckError(error instanceof Error ? error.message : 'We could not check verification yet. Please retry.');
@@ -85,7 +93,24 @@ export default function VerifySignupEmailPage() {
       checkingRef.current = false;
       setIsChecking(false);
     }
-  }, [establishVerifiedSession, firebaseUser, verificationMethod]);
+  }, [establishMarketplaceSession, firebaseUser, verificationMethod]);
+
+  const continueToSellerDashboard = async () => {
+    const currentUser = auth?.currentUser ?? firebaseUser;
+    if (!currentUser) {
+      router.replace('/sign-in');
+      return;
+    }
+    setIsChecking(true);
+    setCheckError('');
+    try {
+      await establishMarketplaceSession(currentUser, false);
+    } catch (error) {
+      setCheckError(error instanceof Error ? error.message : 'Unable to continue. Please try again.');
+    } finally {
+      setIsChecking(false);
+    }
+  };
 
   useEffect(() => {
     if (!firebaseUser && !auth?.currentUser) return;
@@ -174,7 +199,7 @@ export default function VerifySignupEmailPage() {
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'We could not verify this code. Please try again.');
       await currentUser.reload();
-      await establishVerifiedSession(currentUser);
+      await establishMarketplaceSession(currentUser, true);
     } catch (error) {
       setCheckError(error instanceof Error ? error.message : 'We could not verify this code. Please try again.');
     } finally {
@@ -187,7 +212,7 @@ export default function VerifySignupEmailPage() {
       eyebrow="Almost there"
       title="Verify your email"
       description={verificationMethod === 'link'
-        ? `Open the Firebase verification link sent to ${email || 'your email'}. Return here afterward to finish signing in.`
+        ? `Open the Firebase verification link sent to ${email || 'your email'}.`
         : sendStatus === 'failed'
           ? `Your account exists, but no verification email was sent${email ? ` to ${email}` : ''}. Try again below; Firebase link delivery will be used if code delivery is unavailable.`
           : sendStatus === 'needed'
@@ -211,6 +236,12 @@ export default function VerifySignupEmailPage() {
             {verificationMethod === 'link' ? 'After opening the link, return here and check your verification status.' : 'The six-digit code expires after 10 minutes. Requesting a new code invalidates the previous one.'}
           </p>
         </div>
+
+        {seller && !firebaseUser?.emailVerified && (
+          <Button type="button" className="h-12 w-full rounded-xl text-sm font-semibold" onClick={() => void continueToSellerDashboard()} disabled={isChecking}>
+            {isChecking ? <><LiquidLoader className="mr-2" />Opening Seller Center...</> : 'Continue to Seller Dashboard'}
+          </Button>
+        )}
 
         {verificationMethod === 'code' && <div className="space-y-3">
           <label htmlFor="email-otp-code" className="block text-sm font-medium text-foreground">Email verification code</label>

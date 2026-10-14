@@ -13,7 +13,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuPortal,
 } from '@/app/super/components/ui/dropdown-menu';
-import { LogOut, User, Settings, LayoutGrid, BarChart, MessageCircle, CreditCard, Search, Users as UsersIcon, Building, ShoppingCart, Megaphone, FileText, Gift, Bot, Target, Eye, PenSquare, Link as LinkIcon, Star, Mic, History, FileCheck2, Flag, Sparkles } from 'lucide-react';
+import { LogOut, User, Settings, LayoutGrid, BarChart, MessageCircle, CreditCard, Search, Users as UsersIcon, Building, ShoppingCart, Megaphone, FileText, Gift, Bot, Target, Eye, PenSquare, Link as LinkIcon, Star, Mic, History, FileCheck2, Flag, Sparkles, Bike } from 'lucide-react';
 import { ThemeToggle } from '@/app/super/components/theme-toggle';
 import { Logo } from '@/app/super/components/icons';
 import { Button } from '@/app/super/components/ui/button';
@@ -32,6 +32,7 @@ const navItems = [
   { href: `${dashboardPath}?view=sellers`, label: 'Sellers', icon: Building },
   { href: `${dashboardPath}?view=products`, label: 'Products', icon: ShoppingCart },
   { href: `${dashboardPath}?view=applications`, label: 'Applications', icon: FileCheck2 },
+  { href: `${dashboardPath}/riders`, label: 'Rider Management', icon: Bike },
   { href: `${dashboardPath}?view=reports`, label: 'Reports', icon: Flag },
   { href: `${dashboardPath}?view=solutions`, label: 'Solutions', icon: Sparkles },
   {
@@ -92,7 +93,7 @@ export function SuperDashboardShell({ children }: { children: React.ReactNode })
       const itemView = new URL(href, 'http://localhost').searchParams.get('view');
       return pathname === dashboardPath && (searchParams.get('view') || 'overview') === itemView;
     }
-    return pathname === href;
+    return pathname === href || pathname.startsWith(`${href}/`);
   };
 
   return (

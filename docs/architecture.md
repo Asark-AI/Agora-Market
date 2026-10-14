@@ -10,6 +10,8 @@ The existing seller model is stored under `sellers/{sellerId}` with nested produ
 
 Firebase `uid` is the canonical identity across all Agora applications. Capabilities belong to the identity, but client-provided capability values are never authorization. Server operations must verify the Firebase token, capability status, resource ownership, and current resource state.
 
+Existing approved/active sellers can sign in and open Seller Center without completing email verification. New seller registration still requires a verified email. Super Admin authentication still requires a verified email and TOTP, and rider onboarding and server APIs that explicitly require verified marketplace identities retain their existing checks.
+
 The shared type layer now includes:
 
 - `UserCapabilities` for buyer, seller, rider, and admin capabilities.
@@ -72,6 +74,14 @@ The initial server-only guards live in `src/lib/server/authorization.ts`. They r
 
 Every command must validate authentication, capability approval, resource ownership, current state, and an idempotency key where duplicate requests could create financial or operational side effects.
 
+## Rider onboarding and document review
+
+Rider applications use the existing Firebase Auth UID and the canonical `riderProfiles/{uid}` record. Application submission, document metadata registration, administrative review, and approval run through trusted API handlers; clients cannot write rider profiles or review status directly. A buyer or seller keeps those existing capabilities while applying, and rider approval does not set Firebase custom claims.
+
+The `rider-private/{uid}/{documentId}` Storage prefix is private; direct client reads and writes are denied. Applicants can upload and download only their own files through authenticated API routes, while authorized Super Admin previews use a separate protected endpoint. Files are limited to PDF, JPEG, PNG, or WebP and 4 MB. Uploads are multipart POSTs authenticated with the existing Firebase ID token; the server checks the application state, verifies the content signature, generates the object ID, and writes with Firebase Admin without generating a Firebase download token. Both download flows stream the bytes without exposing a Firebase download URL. Firebase Admin SDK operations bypass rules, so corresponding ownership, state, and file validation are enforced in the API.
+
+The `systemSettings/riderVerification` document contains configurable document requirements. The checklist is empty by default: the repository has no approved legal/business document types, expiry rules, or service-zone options. No service zone is collected until those options are approved. An authorized Super Admin must configure document requirements after business approval. Uploaded files remain pending until administratively reviewed; approval requires all enabled mandatory requirements to have an accepted document. This is administrative document review, not independent identity verification. Server-side document streaming requires `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` (or `FIREBASE_ADMIN_STORAGE_BUCKET`) to identify the existing Firebase Storage bucket.
+
 ## Migration phases
 
 1. Add shared capabilities, profiles, delivery types, and the pure state machine.
@@ -80,7 +90,7 @@ Every command must validate authentication, capability approval, resource owners
 4. Create shipments and deliveries for new orders through the Delivery Engine.
 5. Tighten Firestore rules after sensitive writes no longer come directly from clients.
 6. Add Seller Delivery Center and store rider invitations.
-7. Add Rider onboarding, availability, delivery requests, pickup, navigation, OTP, and earnings.
+7. Extend Rider onboarding with document review; delivery requests, pickup, navigation, OTP, and earnings remain later work.
 8. Add buyer delivery selection and order tracking.
 9. Add Admin logistics views with server-side pagination.
 10. Add real-time delivery events, notifications, maps, deep links, and separate Capacitor app profiles.

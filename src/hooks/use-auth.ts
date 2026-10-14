@@ -400,7 +400,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           roles: { buyer: true, seller: false, rider: false, admin: false },
           accountStatus: 'active',
         };
-        await setDoc(userRef, userData);
+        if (authUser.emailVerified) await setDoc(userRef, userData);
       }
       set({ user: userData });
 
@@ -513,7 +513,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       accountStatus: 'active',
     };
     set({ user: newUser, firebaseUser: user, loading: false, initialized: true });
-    await setDoc(doc(ensureFirestore(), 'users', user.uid), newUser);
+    if (user.emailVerified) await setDoc(doc(ensureFirestore(), 'users', user.uid), newUser);
     await get().refreshAuthProfile(user);
     let verificationEmailSent = false;
     let verificationMethod: 'code' | 'link' | null = null;
@@ -560,23 +560,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       const authUser = userCredential.user;
       await authUser.reload();
-      const refreshedUser = auth.currentUser;
-      const tokenResult = await refreshedUser?.getIdTokenResult(true);
-      if (tokenResult && isSuperAdminClaims(tokenResult.claims)) {
+      const refreshedUser = auth.currentUser ?? authUser;
+      const tokenResult = await refreshedUser.getIdTokenResult(true);
+      if (isSuperAdminClaims(tokenResult.claims)) {
         await signOut(auth);
         get().clearAllData();
         await clearServerSession();
         throw new Error('Super Admin accounts must use the separate /admin/sign-in page.');
       }
-      if (!refreshedUser?.emailVerified) {
-        set({ firebaseUser: refreshedUser, user: createFallbackUser(refreshedUser), loading: false, initialized: true });
-        await get().refreshAuthProfile(refreshedUser);
-        await clearServerSession();
-        throw new EmailVerificationRequiredError(refreshedUser?.email || email);
-      }
       const fallbackUser = createFallbackUser(refreshedUser);
       set({ firebaseUser: refreshedUser, user: fallbackUser, loading: false, initialized: true });
       await get().refreshAuthProfile(refreshedUser);
+      const seller = get().seller;
+      if (!refreshedUser.emailVerified && !seller) {
+        await clearServerSession();
+        throw new EmailVerificationRequiredError(refreshedUser.email || email);
+      }
       await syncServerSession(refreshedUser);
       return refreshedUser;
     } catch (error: any) {
@@ -637,13 +636,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       await clearServerSession();
       throw new Error('Super Admin accounts must use the separate /admin/sign-in page.');
     }
-    if (!user.emailVerified) {
-      set({ firebaseUser: user, user: createFallbackUser(user), loading: false, initialized: true });
-      await get().refreshAuthProfile(user);
+    await get().refreshAuthProfile(user);
+    const seller = get().seller;
+    if (!user.emailVerified && !seller) {
       await clearServerSession();
       throw new EmailVerificationRequiredError(user.email || '');
     }
-
     const fallbackUser = createFallbackUser(user);
     set({ firebaseUser: user, user: fallbackUser, loading: false, initialized: true });
     await syncServerSession(user);
@@ -651,7 +649,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const userRef = doc(ensureFirestore(), 'users', user.uid);
     const userDoc = await getDoc(userRef);
 
-    if (!userDoc.exists()) {
+    if (!userDoc.exists() && user.emailVerified) {
       const newUser: User = {
         id: user.uid,
         name: user.displayName || 'New User',
@@ -666,7 +664,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       await setDoc(doc(ensureFirestore(), 'users', user.uid), newUser);
       set({ user: newUser, firebaseUser: user });
     }
-    await get().refreshAuthProfile(user);
     return user;
   },
 
@@ -695,7 +692,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       throw new Error('Super Admin accounts cannot create seller profiles.');
     }
     if (!authUser.emailVerified) throw new Error('Verify your email before creating a seller profile.');
-
     const finalSellerData: Omit<Seller, 'id'> = { ...sellerData };
 
     if (logoFile) {

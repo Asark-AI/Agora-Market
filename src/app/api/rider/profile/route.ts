@@ -1,118 +1,118 @@
 import { NextResponse } from 'next/server';
-import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+import { FieldValue } from 'firebase-admin/firestore';
+import { getAdminDb } from '@/lib/firebase-admin';
+import { canResubmitRiderApplication } from '@/lib/rider-application';
 import { requireApprovedRider } from '@/lib/server/authorization';
+import { enforceActorRateLimit, RateLimitError } from '@/lib/server/rate-limit';
+import {
+  getRiderRequirements,
+  normalizeRiderName,
+  publicRiderProfile,
+  requireRiderIdentity,
+  RiderRequestError,
+  riderSearchPrefixes,
+  riderStatus,
+  validateRiderApplication,
+} from '@/lib/server/rider-management';
 import type { DecodedIdToken } from 'firebase-admin/auth';
 
-class RiderAuthenticationError extends Error {
-  constructor(message: string, readonly status: number) {
-    super(message);
-  }
-}
-
-async function authenticate(request: Request): Promise<DecodedIdToken> {
-  const authorization = request.headers.get('authorization');
-  if (!authorization?.startsWith('Bearer ')) {
-    throw new RiderAuthenticationError('Authentication is required.', 401);
-  }
-  let identity: DecodedIdToken;
-  try {
-    identity = await getAdminAuth().verifyIdToken(authorization.slice(7), true);
-  } catch {
-    throw new RiderAuthenticationError('Authentication is required.', 401);
-  }
-  if (identity.role === 'super_admin' || identity.superAdmin === true) {
-    throw new RiderAuthenticationError('Super Admin accounts cannot access Rider Center.', 403);
-  }
-  if (identity.email_verified !== true) {
-    throw new RiderAuthenticationError('Verify your email before accessing rider features.', 403);
-  }
-  return identity;
-}
-
-function publicProfile(data: FirebaseFirestore.DocumentData | undefined) {
-  if (!data) return null;
-  return {
-    userId: data.userId,
-    status: data.status,
-    riderType: data.riderType,
-    storeId: data.storeId || null,
-    isOnline: data.isOnline === true,
-    vehicleType: data.vehicleType || null,
-    vehicleRegistration: data.vehicleRegistration || null,
-    ratingAverage: data.ratingAverage || 0,
-    completedDeliveries: data.completedDeliveries || 0,
-    submittedAt: data.submittedAt?.toDate?.()?.toISOString?.() || data.submittedAt || null,
-  };
+function errorResponse(error: unknown, fallback: string) {
+  if (error instanceof RiderRequestError) return NextResponse.json({ error: error.message }, { status: error.status });
+  if (error instanceof RateLimitError) return NextResponse.json({ error: error.message }, { status: 429 });
+  console.error(fallback, error);
+  return NextResponse.json({ error: fallback }, { status: 500 });
 }
 
 export async function GET(request: Request) {
   try {
-    const identity = await authenticate(request);
-    const snapshot = await getAdminDb().collection('riderProfiles').doc(identity.uid).get();
-    return NextResponse.json({ profile: publicProfile(snapshot.data()) });
+    const identity = await requireRiderIdentity(request);
+    const [snapshot, requirements] = await Promise.all([
+      getAdminDb().collection('riderProfiles').doc(identity.uid).get(),
+      getRiderRequirements(),
+    ]);
+    return NextResponse.json({ profile: publicRiderProfile(snapshot.data()), requirements });
   } catch (error) {
-    const authError = error instanceof RiderAuthenticationError ? error : null;
-    return NextResponse.json({ error: authError?.message || 'Unable to load rider access.' }, { status: authError?.status || 500 });
+    return errorResponse(error, 'Unable to load rider application.');
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const identity = await authenticate(request);
-    const body = await request.json() as { phone?: unknown; vehicleType?: unknown; vehicleRegistration?: unknown };
-    const profileRef = getAdminDb().collection('riderProfiles').doc(identity.uid);
-    const existing = await profileRef.get();
-    const existingStatus = existing.data()?.status;
+    const identity = await requireRiderIdentity(request);
+    await enforceActorRateLimit({ scope: 'rider-application', actorId: identity.uid, limit: 5, windowMs: 15 * 60 * 1000 });
+    const body = await request.json() as Record<string, unknown>;
+    if (body.declarationAccepted !== true) throw new RiderRequestError('Confirm the application declaration before submitting.');
+    const application = validateRiderApplication(body);
+    const uid = identity.uid;
+    const profileRef = getAdminDb().collection('riderProfiles').doc(uid);
+    const name = normalizeRiderName(application.name);
+    const now = new Date();
 
-    if (existing.exists && existingStatus && existingStatus !== 'rejected') {
-      return NextResponse.json({ error: 'A rider application already exists.', profile: publicProfile(existing.data()) }, { status: 409 });
-    }
+    await getAdminDb().runTransaction(async (transaction) => {
+      const existing = await transaction.get(profileRef);
+      const previous = existing.data();
+      const status = riderStatus(previous);
+      if (existing.exists && !canResubmitRiderApplication(status)) {
+        throw new RiderRequestError('An application already exists. Its current status is shown below.', 409);
+      }
+      if (previous?.accountStatus === 'suspended') {
+        throw new RiderRequestError('A suspended rider account cannot submit a new application.', 409);
+      }
+      const existingDocuments = Array.isArray(previous?.documents) ? previous.documents : [];
+      const retained = existingDocuments.filter((document: Record<string, unknown>) =>
+        ['accepted', 'pending'].includes(String(document.status)) && typeof document.storagePath === 'string'
+      );
+      transaction.set(profileRef, {
+        userId: uid,
+        riderType: previous?.riderType || 'AGORA',
+        status: 'pending',
+        documentVerificationStatus: retained.length ? 'under_review' : 'unconfigured',
+        accountStatus: 'pending',
+        isOnline: false,
+        ...application,
+        name,
+        searchPrefixes: riderSearchPrefixes(name, application.phone, application.vehicleRegistration, uid),
+        declarationAcceptedAt: now,
+        declarationVersion: 'rider-application-v1',
+        documents: retained,
+        correctionReason: FieldValue.delete(),
+        rejectionReason: FieldValue.delete(),
+        submittedAt: existing.exists ? previous?.submittedAt || now : now,
+        updatedAt: now,
+        reviewHistory: FieldValue.arrayUnion({
+          action: existing.exists ? 'resubmitted' : 'submitted',
+          reason: existing.exists ? 'Applicant resubmitted requested corrections.' : 'Application submitted.',
+          at: now,
+        }),
+      }, { merge: true });
+    });
 
-    const phone = typeof body.phone === 'string' ? body.phone.trim().slice(0, 40) : '';
-    const vehicleType = typeof body.vehicleType === 'string' ? body.vehicleType : 'other';
-    const vehicleRegistration = typeof body.vehicleRegistration === 'string' ? body.vehicleRegistration.trim().slice(0, 40) : '';
-    const allowedVehicleTypes = ['motorcycle', 'car', 'van', 'bicycle', 'other'];
-
-    if (!phone || !allowedVehicleTypes.includes(vehicleType) || !vehicleRegistration) {
-      return NextResponse.json({ error: 'Phone, vehicle type, and vehicle registration are required.' }, { status: 400 });
-    }
-
-    await profileRef.set({
-      userId: identity.uid,
-      riderType: 'AGORA',
-      status: 'pending',
-      isOnline: false,
-      phone,
-      vehicleType,
-      vehicleRegistration,
-      submittedAt: new Date(),
-      updatedAt: new Date(),
-    }, { merge: true });
-
-    const profile = await profileRef.get();
-    return NextResponse.json({ profile: publicProfile(profile.data()) }, { status: 201 });
+    const saved = await profileRef.get();
+    return NextResponse.json({ profile: publicRiderProfile(saved.data()) }, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unable to submit rider application.';
-    const status = error instanceof RiderAuthenticationError ? error.status : 400;
-    return NextResponse.json({ error: message }, { status });
+    return errorResponse(error, 'Unable to submit rider application.');
   }
 }
 
 export async function PATCH(request: Request) {
   try {
-    const identity = await authenticate(request);
+    const identity: DecodedIdToken = await requireRiderIdentity(request);
     const rider = await requireApprovedRider(identity);
     const body = await request.json() as { isOnline?: unknown };
     if (typeof body.isOnline !== 'boolean') {
       return NextResponse.json({ error: 'Availability must be true or false.' }, { status: 400 });
     }
 
-    await rider.ref.update({ isOnline: body.isOnline, updatedAt: new Date() });
+    await getAdminDb().runTransaction(async (transaction) => {
+      const current = await transaction.get(rider.ref);
+      if (current.data()?.status !== 'approved' || current.data()?.accountStatus === 'suspended' || current.data()?.accountStatus === 'inactive') {
+        throw new RiderRequestError('This rider account is not active.', 403);
+      }
+      transaction.update(rider.ref, { isOnline: body.isOnline, updatedAt: new Date() });
+    });
     const updated = await rider.ref.get();
-    return NextResponse.json({ profile: publicProfile(updated.data()) });
+    return NextResponse.json({ profile: publicRiderProfile(updated.data()) });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unable to update availability.';
-    const status = error instanceof RiderAuthenticationError ? error.status : 403;
-    return NextResponse.json({ error: message }, { status });
+    return errorResponse(error, 'Unable to update rider availability.');
   }
 }
