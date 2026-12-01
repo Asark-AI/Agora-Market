@@ -6,6 +6,7 @@ import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import { enforceActorRateLimit, RateLimitError } from '@/lib/server/rate-limit';
 import { EmailOtpRequestError } from '@/lib/server/email-otp-auth';
 import { generateEmailOtp, generateEmailOtpSalt, hashEmailOtp, matchesEmailOtp } from '@/lib/server/email-otp-crypto';
+import { getEmailOtpChallengeState } from '@/lib/server/email-otp-policy';
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;
@@ -71,8 +72,14 @@ export async function issueEmailOtp(uid: string, email: string) {
   await getAdminDb().runTransaction(async (transaction) => {
     const snapshot = await transaction.get(ref);
     const previous = snapshot.data();
-    if (previous && Number(previous.resendAfterMs) > now) {
-      throw new EmailOtpRequestError('Wait before requesting another verification code.', 429);
+    const resendAfterMs = Number(previous?.resendAfterMs);
+    if (previous && Number.isFinite(resendAfterMs) && resendAfterMs > now) {
+      throw new EmailOtpRequestError(
+        'Wait before requesting another verification code.',
+        429,
+        'rate_limited',
+        Math.max(1, Math.ceil((resendAfterMs - now) / 1000)),
+      );
     }
     transaction.set(ref, {
       uid,
@@ -97,11 +104,51 @@ export async function issueEmailOtp(uid: string, email: string) {
     });
     throw error;
   }
+
+  return { expiresAt, resendAfter: now + RESEND_COOLDOWN_MS };
+}
+
+export async function getEmailOtpStatus(uid: string, email: string) {
+  const user = await getAdminAuth().getUser(uid);
+  if (!user.email || normalizedEmail(user.email) !== normalizedEmail(email)) {
+    throw new EmailOtpRequestError(
+      'The email address for this account has changed. Sign in again to continue.',
+      409,
+      'email_changed',
+    );
+  }
+  if (user.emailVerified) {
+    return { verified: true, expiresAt: null, resendAfter: null };
+  }
+
+  const snapshot = await getAdminDb().collection('emailVerificationOtps').doc(uid).get();
+  const challenge = snapshot.data();
+  if (!challenge || normalizedEmail(String(challenge.email || '')) !== normalizedEmail(email)) {
+    return {
+      verified: false,
+      expiresAt: null,
+      resendAfter: null,
+      codeStatus: challenge ? null : 'expired',
+    };
+  }
+
+  const expiresAtMs = challenge.expiresAt instanceof Timestamp
+    ? challenge.expiresAt.toMillis()
+    : null;
+  const state = getEmailOtpChallengeState(challenge.status, expiresAtMs, Date.now());
+  return {
+    verified: false,
+    expiresAt: state === 'pending' ? expiresAtMs : null,
+    resendAfter: Number.isFinite(Number(challenge.resendAfterMs))
+      ? Number(challenge.resendAfterMs)
+      : null,
+    codeStatus: state === 'expired' ? 'expired' : state === 'locked' ? 'locked' : state === 'pending' ? 'pending' : null,
+  };
 }
 
 export async function verifyEmailOtp(uid: string, email: string, code: unknown) {
   if (typeof code !== 'string' || !/^\d{6}$/.test(code)) {
-    throw new EmailOtpRequestError('Enter the six-digit code from your email.', 400);
+    throw new EmailOtpRequestError('Enter the six-digit code from your email.', 400, 'invalid_code');
   }
   await enforceActorRateLimit({ scope: 'email-otp-verify', actorId: uid, limit: 10, windowMs: 15 * 60 * 1000 });
   const hmacSecret = secret();
@@ -112,34 +159,61 @@ export async function verifyEmailOtp(uid: string, email: string, code: unknown) 
   const adminAuth = getAdminAuth();
   const user = await adminAuth.getUser(uid);
   if (!user.email || normalizedEmail(user.email) !== normalizedEmail(email)) {
-    throw new EmailOtpRequestError('The email address for this account has changed. Request a new code.', 409);
+    throw new EmailOtpRequestError(
+      'The email address for this account has changed. Request a new code.',
+      409,
+      'email_changed',
+    );
   }
   if (user.emailVerified) return;
 
   const ref = getAdminDb().collection('emailVerificationOtps').doc(uid);
   const result = await getAdminDb().runTransaction(async (transaction) => {
     const snapshot = await transaction.get(ref);
-    if (!snapshot.exists) throw new EmailOtpRequestError('The code is invalid or expired. Request a new code.', 400);
+    if (!snapshot.exists) {
+      return { state: 'expired' as const };
+    }
     const challenge = snapshot.data() || {};
     if (normalizedEmail(String(challenge.email || '')) !== normalizedEmail(email)) {
-      throw new EmailOtpRequestError('The code is invalid or expired. Request a new code.', 400);
+      return { state: 'invalid' as const };
     }
-    if (challenge.status === 'verified') return { verified: true };
-    if (challenge.status !== 'pending' || !(challenge.expiresAt instanceof Timestamp) || challenge.expiresAt.toMillis() <= Date.now()) {
+    if (challenge.status === 'verified') return { state: 'verified' as const };
+
+    const expiresAtMs = challenge.expiresAt instanceof Timestamp
+      ? challenge.expiresAt.toMillis()
+      : null;
+    const state = getEmailOtpChallengeState(challenge.status, expiresAtMs, Date.now());
+    if (state === 'expired') {
       transaction.delete(ref);
-      return { verified: false };
+      return { state };
+    }
+    if (state === 'locked') {
+      return {
+        state,
+        retryAfterSeconds: Math.max(1, Math.ceil((Number(challenge.resendAfterMs || Date.now()) - Date.now()) / 1000)),
+      };
+    }
+    if (state !== 'pending') {
+      return { state: 'invalid' as const };
     }
 
     const attempts = Number(challenge.attempts || 0);
     if (!Number.isSafeInteger(attempts) || attempts < 0 || attempts >= MAX_ATTEMPTS) {
-      return { verified: false };
+      transaction.update(ref, { status: 'locked' });
+      return {
+        state: 'locked' as const,
+        retryAfterSeconds: Math.max(1, Math.ceil((Number(challenge.resendAfterMs || Date.now()) - Date.now()) / 1000)),
+      };
     }
     if (!matchesEmailOtp(code, String(challenge.salt || ''), String(challenge.codeHash || ''), hmacSecret)) {
       transaction.update(ref, {
         attempts: attempts + 1,
         ...(attempts + 1 >= MAX_ATTEMPTS ? { status: 'locked' } : {}),
       });
-      return { verified: false };
+      return {
+        state: attempts + 1 >= MAX_ATTEMPTS ? 'locked' as const : 'invalid' as const,
+        retryAfterSeconds: Math.max(1, Math.ceil((Number(challenge.resendAfterMs || Date.now()) - Date.now()) / 1000)),
+      };
     }
 
     transaction.update(ref, {
@@ -148,11 +222,22 @@ export async function verifyEmailOtp(uid: string, email: string, code: unknown) 
       codeHash: FieldValue.delete(),
       salt: FieldValue.delete(),
     });
-    return { verified: true };
+    return { state: 'verified' as const };
   });
 
-  if (!result.verified) {
-    throw new EmailOtpRequestError('The code is invalid or expired. Request a new code.', 400);
+  if (result.state === 'expired') {
+    throw new EmailOtpRequestError('That verification code has expired. Request a new one.', 410, 'expired_code');
+  }
+  if (result.state === 'locked') {
+    throw new EmailOtpRequestError(
+      'Too many incorrect attempts. Wait before requesting a new verification code.',
+      429,
+      'rate_limited',
+      result.retryAfterSeconds,
+    );
+  }
+  if (result.state === 'invalid') {
+    throw new EmailOtpRequestError('That verification code is incorrect.', 400, 'invalid_code');
   }
 
   await adminAuth.updateUser(uid, { emailVerified: true });

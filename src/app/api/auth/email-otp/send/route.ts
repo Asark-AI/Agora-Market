@@ -5,8 +5,8 @@ import { issueEmailOtp } from '@/lib/server/email-otp-service';
 export async function POST(request: Request) {
   try {
     const identity = await requireEmailOtpIdentity(request);
-    await issueEmailOtp(identity.uid, identity.email);
-    return NextResponse.json({ ok: true });
+    const challenge = await issueEmailOtp(identity.uid, identity.email);
+    return NextResponse.json({ ok: true, ...challenge });
   } catch (error) {
     return emailOtpErrorResponse(error);
   }
