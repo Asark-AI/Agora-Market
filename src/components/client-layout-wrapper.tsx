@@ -8,6 +8,7 @@ import { PageLoader } from '@/components/page-loader';
 import { NavigationEvents } from '@/components/navigation-events';
 import { NetworkStatus } from '@/components/network-status';
 import { OfflineSync } from '@/components/offline-sync';
+import { MarketplacePresence } from '@/components/marketplace-presence';
 import { Toaster } from '@/components/ui/toaster';
 import { usePathname, useRouter } from 'next/navigation';
 
@@ -71,6 +72,7 @@ export function ClientLayoutWrapper({ children }: { children: React.ReactNode })
             <Suspense fallback={null}>
                 <NavigationEvents />
             </Suspense>
+            <MarketplacePresence />
             {children}
         </>
     );

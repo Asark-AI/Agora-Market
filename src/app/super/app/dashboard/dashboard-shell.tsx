@@ -13,15 +13,14 @@ import {
   DropdownMenuSubContent,
   DropdownMenuPortal,
 } from '@/app/super/components/ui/dropdown-menu';
-import { LogOut, User, Settings, LayoutGrid, BarChart, MessageCircle, CreditCard, Search, Users as UsersIcon, Building, ShoppingCart, Megaphone, FileText, Gift, Bot, Target, Eye, PenSquare, Link as LinkIcon, Star, Mic, History, FileCheck2, Flag, Sparkles, Bike } from 'lucide-react';
-import { ThemeToggle } from '@/app/super/components/theme-toggle';
+import { LogOut, User, Settings, LayoutGrid, BarChart, MessageCircle, CreditCard, Users as UsersIcon, Building, ShoppingCart, Megaphone, FileText, Gift, Bot, Target, Eye, PenSquare, Link as LinkIcon, Star, Mic, History, FileCheck2, Flag, Sparkles, Bike, ShieldCheck, ChevronDown } from 'lucide-react';
 import { Logo } from '@/app/super/components/icons';
-import { Button } from '@/app/super/components/ui/button';
 import { appConfig } from '@/app/super/lib/config';
+import Link from 'next/link';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { MobileNav } from '@/app/super/components/mobile-nav';
 import { useAuth, useUser } from '@/app/super/firebase';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 const dashboardPath = '/super/app/dashboard';
 
@@ -63,16 +62,98 @@ const mainSettingsItems = [
   { href: `${dashboardPath}/resources`, label: 'Resources', icon: FileText },
 ];
 
+function AdminShellLoading() {
+  return (
+    <div className="admin-workspace dark min-h-screen w-full" role="status" aria-busy="true">
+      <span className="sr-only">Verifying secure admin access...</span>
+      <aside className="admin-sidebar" aria-hidden="true">
+        <div className="admin-brand">
+          <div className="h-10 w-10 animate-pulse rounded-xl bg-white/10" />
+          <div className="space-y-2">
+            <div className="h-3 w-24 animate-pulse rounded bg-white/10" />
+            <div className="h-2 w-16 animate-pulse rounded bg-white/5" />
+          </div>
+        </div>
+        <div className="admin-sidebar-nav space-y-3">
+          <div className="mb-5 h-2 w-20 animate-pulse rounded bg-white/5" />
+          {Array.from({ length: 10 }).map((_, index) => (
+            <div key={index} className="h-10 animate-pulse rounded-xl bg-white/5" />
+          ))}
+        </div>
+      </aside>
+      <div className="admin-main-frame">
+        <header className="admin-topbar" aria-hidden="true">
+          <div className="h-3 w-44 animate-pulse rounded bg-white/10" />
+          <div className="h-10 w-10 animate-pulse rounded-full bg-white/10" />
+        </header>
+        <main className="admin-content space-y-8" aria-hidden="true">
+          <div className="space-y-3">
+            <div className="h-8 w-64 max-w-full animate-pulse rounded bg-white/10" />
+            <div className="h-4 w-96 max-w-full animate-pulse rounded bg-white/5" />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div key={index} className="h-32 animate-pulse rounded-2xl border border-white/5 bg-white/[0.03]" />
+            ))}
+          </div>
+          <div className="grid gap-5 xl:grid-cols-2">
+            <div className="h-80 animate-pulse rounded-2xl border border-white/5 bg-white/[0.03]" />
+            <div className="h-80 animate-pulse rounded-2xl border border-white/5 bg-white/[0.03]" />
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
+
 export function SuperDashboardShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { user, loading } = useUser();
   const auth = useAuth();
+  const [verifiedAdminUid, setVerifiedAdminUid] = useState<string | null>(null);
+  const [accessCheckFailed, setAccessCheckFailed] = useState(false);
+  const [verificationAttempt, setVerificationAttempt] = useState(0);
 
   useEffect(() => {
-    if (!loading && !user) router.replace('/admin/sign-in');
-  }, [user, loading, router]);
+    if (loading) return;
+
+    let active = true;
+    setVerifiedAdminUid(null);
+    setAccessCheckFailed(false);
+
+    if (!user) {
+      router.replace('/admin/sign-in');
+      return () => {
+        active = false;
+      };
+    }
+
+    void user.getIdTokenResult().then(async ({ claims }) => {
+      if (!active) return;
+      if (claims.role === 'super_admin' && claims.email_verified === true) {
+        setVerifiedAdminUid(user.uid);
+        return;
+      }
+
+      const response = await fetch('/api/admin/auth/session', {
+        method: 'DELETE',
+        cache: 'no-store',
+      });
+      if (!response.ok) throw new Error('Could not clear the unverified admin session.');
+      await auth.signOut();
+      router.replace('/admin/sign-in');
+    }).catch((error: unknown) => {
+      if (!active) return;
+      console.error('Unable to verify Super Admin client access.', error);
+      setAccessCheckFailed(true);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [auth, loading, user, router, verificationAttempt]);
 
   const handleLogout = async () => {
     await auth.signOut();
@@ -80,8 +161,23 @@ export function SuperDashboardShell({ children }: { children: React.ReactNode })
     router.replace('/admin/sign-in');
   };
 
-  if (loading || !user) {
-    return <div className="flex h-screen items-center justify-center">Loading...</div>;
+  if (accessCheckFailed && user) {
+    return (
+      <div className="admin-workspace dark flex h-screen flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
+        <p role="alert">Could not verify Super Admin access. No dashboard data was loaded.</p>
+        <button
+          type="button"
+          className="rounded-md border px-3 py-2 text-foreground"
+          onClick={() => setVerificationAttempt((attempt) => attempt + 1)}
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  if (loading || !user || verifiedAdminUid !== user.uid) {
+    return <AdminShellLoading />;
   }
 
   const isMarketingPage = pathname.startsWith(`${dashboardPath}/marketing`);
@@ -97,54 +193,94 @@ export function SuperDashboardShell({ children }: { children: React.ReactNode })
   };
 
   return (
-    <div className="min-h-screen w-full bg-background">
-      <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="container flex h-16 items-center justify-between">
-          <div className="flex min-w-0 flex-1 items-center gap-4">
-            <div className="flex shrink-0 items-center gap-2">
-              <MobileNav navItems={navItems} />
-              <Logo className="h-8 w-8 shrink-0 text-foreground" />
-              <span className="whitespace-nowrap font-bold text-sm text-foreground font-headline sm:text-lg">{appConfig.siteName}</span>
+    <div className="admin-workspace dark min-h-screen w-full">
+      <aside className="admin-sidebar">
+        <Link className="admin-brand" href={dashboardPath} aria-label="Go to admin dashboard">
+          <Logo className="h-10 w-10 shrink-0 text-foreground" />
+          <span>
+            <strong>{appConfig.siteName}</strong>
+            <small>Control center</small>
+          </span>
+        </Link>
+        <nav className="admin-sidebar-nav" aria-label="Admin workspace">
+          <p className="admin-nav-caption">Workspace</p>
+          {navItems.map((item) => (
+            item.subItems ? (
+              <DropdownMenu key={item.label}>
+                <DropdownMenuTrigger asChild>
+                  <button className={`admin-nav-link ${isMarketingPage ? 'is-active' : ''}`}>
+                    <item.icon className="h-[18px] w-[18px]" />
+                    <span>{item.label}</span>
+                    <ChevronDown className="admin-nav-chevron h-4 w-4" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" side="right" className="w-56">
+                  {item.subItems.map((subItem) => (
+                    <DropdownMenuItem key={subItem.label} asChild>
+                      <Link
+                        href={subItem.href}
+                        prefetch={false}
+                        onMouseEnter={() => router.prefetch(subItem.href)}
+                        onFocus={() => router.prefetch(subItem.href)}
+                      >
+                        <subItem.icon className="mr-2 h-4 w-4" />
+                        {subItem.label}
+                      </Link>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <Link
+                key={item.label}
+                href={item.href}
+                prefetch={false}
+                onMouseEnter={() => router.prefetch(item.href)}
+                onFocus={() => router.prefetch(item.href)}
+                aria-current={isNavItemActive(item.href) ? 'page' : undefined}
+                className={`admin-nav-link ${isNavItemActive(item.href) ? 'is-active' : ''}`}
+              >
+                <item.icon className="h-[18px] w-[18px]" />
+                <span>{item.label}</span>
+              </Link>
+            )
+          ))}
+          <p className="admin-nav-caption admin-nav-caption-spaced">Configuration</p>
+          {mainSettingsItems.map((item) => (
+            <Link
+              key={item.label}
+              href={item.href}
+              prefetch={false}
+              onMouseEnter={() => router.prefetch(item.href)}
+              onFocus={() => router.prefetch(item.href)}
+              aria-current={isNavItemActive(item.href) ? 'page' : undefined}
+              className={`admin-nav-link ${isNavItemActive(item.href) ? 'is-active' : ''}`}
+            >
+              <item.icon className="h-[18px] w-[18px]" />
+              <span>{item.label}</span>
+            </Link>
+          ))}
+        </nav>
+        <div className="admin-sidebar-footer">
+          <span className="admin-status-dot" />
+          <span><strong>Session protected</strong><small>Super Admin access</small></span>
+          <ShieldCheck className="ml-auto h-4 w-4 text-amber-300" />
+        </div>
+      </aside>
+      <div className="admin-main-frame">
+        <header className="admin-topbar">
+          <div className="flex min-w-0 items-center gap-3">
+            <MobileNav navItems={navItems} />
+            <div className="min-w-0">
+              <p className="admin-topbar-kicker">AGORA · ADMINISTRATION</p>
+              <p className="admin-topbar-title">Marketplace operations</p>
             </div>
-            <nav className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto text-sm font-medium lg:flex">
-              {navItems.map((item) => (
-                item.subItems ? (
-                  <DropdownMenu key={item.label}>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant={isMarketingPage ? 'secondary' : 'ghost'} className="shrink-0 gap-2 whitespace-nowrap">
-                        <item.icon className="h-4 w-4" />
-                        {item.label}
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start">
-                      {item.subItems.map((subItem) => (
-                        <DropdownMenuItem key={subItem.label} onClick={() => router.push(subItem.href)}>
-                          <subItem.icon className="mr-2 h-4 w-4" />
-                          {subItem.label}
-                        </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                ) : (
-                  <Button
-                    key={item.label}
-                    variant={isNavItemActive(item.href) ? 'secondary' : 'ghost'}
-                    className="shrink-0 gap-2 whitespace-nowrap"
-                    onClick={() => router.push(item.href)}
-                  >
-                    <item.icon className="h-4 w-4" />
-                    {item.label}
-                  </Button>
-                )
-              ))}
-            </nav>
           </div>
-          <div className="flex shrink-0 items-center gap-2 md:gap-4">
-            <Button variant="ghost" size="icon" className="hidden sm:inline-flex"><Search className="h-4 w-4" /></Button>
-            <ThemeToggle />
+          <div className="flex shrink-0 items-center gap-3">
+            <div className="admin-session-badge"><ShieldCheck className="h-4 w-4" /><span>Secure session</span></div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Avatar className="h-9 w-9 cursor-pointer">
+                <Avatar className="admin-user-avatar h-10 w-10 cursor-pointer">
                   {user.photoURL && <AvatarImage src={user.photoURL} alt={user.displayName || 'User'} />}
                   <AvatarFallback>{user.email?.substring(0, 1).toUpperCase()}</AvatarFallback>
                 </Avatar>
@@ -185,9 +321,9 @@ export function SuperDashboardShell({ children }: { children: React.ReactNode })
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-        </div>
-      </header>
-      <main className="container py-8">{children}</main>
+        </header>
+        <main className="admin-content container py-8">{children}</main>
+      </div>
     </div>
   );
 }

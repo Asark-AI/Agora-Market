@@ -1,13 +1,14 @@
 'use server';
 
 import type { Query, QuerySnapshot } from 'firebase-admin/firestore';
-import { Timestamp } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { requireSuperAdmin } from '@/lib/server/admin-auth';
+import { loadAdminAnalytics, loadAdminAnalyticsOrderRows } from '@/lib/server/admin-analytics';
+import { normalizeAdminAnalyticsFilters, type AdminAnalyticsFilters, type AdminAnalyticsPeriod } from '@/lib/admin-analytics';
 
 export type AdminView = 'overview' | 'users' | 'sellers' | 'products' | 'applications' | 'reports' | 'solutions';
 export type AdminDataRecord = Record<string, unknown> & { id: string };
-export type AdminAnalyticsPeriod = '30d' | '90d' | '12m';
+export type { AdminAnalyticsPeriod } from '@/lib/admin-analytics';
 
 const MAX_PAGE_SIZE = 100;
 
@@ -162,119 +163,20 @@ export async function getAdminActivity() {
   return serializeDocs(snapshot);
 }
 
-export async function getAdminAnalytics(period: AdminAnalyticsPeriod = '30d') {
+export async function getAdminAnalytics(
+  period: AdminAnalyticsPeriod = '30d',
+  filters: Partial<AdminAnalyticsFilters> = {},
+) {
   await requireSuperAdmin();
-  const db = getAdminDb();
-  if (!['30d', '90d', '12m'].includes(period)) throw new Error('Unsupported analytics period.');
-  const now = new Date();
-  const start = new Date(now);
-  if (period === '12m') start.setUTCFullYear(start.getUTCFullYear() - 1);
-  else start.setUTCDate(start.getUTCDate() - (period === '90d' ? 89 : 29));
+  const normalized = normalizeAdminAnalyticsFilters(period, filters);
+  return loadAdminAnalytics(period, normalized);
+}
 
-  const startIso = start.toISOString();
-  const ordersByPath = new Map<string, { data: Record<string, unknown>; sellerId: string }>();
-  const dateQueries = [
-    { field: 'createdAt', minimum: Timestamp.fromDate(start) },
-    { field: 'createdAt', minimum: startIso },
-    { field: 'date', minimum: Timestamp.fromDate(start) },
-    { field: 'date', minimum: startIso },
-  ] as const;
-  for (const { field, minimum } of dateQueries) {
-    const query = db.collectionGroup('orders')
-      .where(field, '>=', minimum)
-      .orderBy(field, 'asc');
-    let page = await query.limit(500).get();
-    while (!page.empty) {
-      for (const document of page.docs) {
-        const data = document.data() as Record<string, unknown>;
-        ordersByPath.set(document.ref.path, {
-          data,
-          sellerId: document.ref.parent.parent?.id || String(data.sellerId || ''),
-        });
-      }
-      if (page.size < 500) break;
-      page = await query.startAfter(page.docs[page.docs.length - 1]).limit(500).get();
-    }
-  }
-  const orders = [...ordersByPath.values()];
-
-  const buckets = new Map<string, { label: string; orders: number; value: number }>();
-  const statuses = new Map<string, number>();
-  const paymentMethods = new Map<string, number>();
-  const sellerTotals = new Map<string, { orders: number; value: number }>();
-  let orderValue = 0;
-  let completedValue = 0;
-  let completedOrders = 0;
-  let cancelledOrders = 0;
-  let eligibleOrders = 0;
-
-  for (const { data, sellerId } of orders) {
-    const rawDate = data.createdAt || data.date;
-    const date = rawDate && typeof rawDate === 'object' && 'toDate' in rawDate && typeof rawDate.toDate === 'function'
-      ? rawDate.toDate()
-      : new Date(String(rawDate || ''));
-    if (Number.isNaN(date.getTime())) continue;
-    const status = String(data.status || 'unknown').toLowerCase();
-    const value = Number(data.total || 0);
-    const validValue = Number.isFinite(value) ? value : 0;
-    const isCancelled = ['cancelled', 'canceled', 'rejected', 'refunded'].includes(status);
-    const isCompleted = ['completed', 'fulfilled', 'shipped', 'delivered'].includes(status);
-
-    statuses.set(status, (statuses.get(status) || 0) + 1);
-    const paymentMethod = String(data.paymentMethod || 'unknown').toLowerCase();
-    paymentMethods.set(paymentMethod, (paymentMethods.get(paymentMethod) || 0) + 1);
-    if (!isCancelled) {
-      orderValue += validValue;
-      eligibleOrders += 1;
-    }
-    if (isCompleted) {
-      completedOrders += 1;
-      completedValue += validValue;
-    }
-    if (isCancelled) cancelledOrders += 1;
-
-    const sellerTotal = sellerTotals.get(sellerId) || { orders: 0, value: 0 };
-    sellerTotal.orders += 1;
-    sellerTotal.value += validValue;
-    sellerTotals.set(sellerId, sellerTotal);
-
-    let bucketDate = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
-    if (period === '12m') bucketDate = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
-    if (period === '90d') {
-      const dayOfWeek = (bucketDate.getUTCDay() + 6) % 7;
-      bucketDate.setUTCDate(bucketDate.getUTCDate() - dayOfWeek);
-    }
-    const key = period === '12m'
-      ? bucketDate.toISOString().slice(0, 7)
-      : bucketDate.toISOString().slice(0, 10);
-    const label = period === '12m'
-      ? new Intl.DateTimeFormat('en-GH', { month: 'short', year: '2-digit', timeZone: 'UTC' }).format(bucketDate)
-      : new Intl.DateTimeFormat('en-GH', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(bucketDate);
-    const bucket = buckets.get(key) || { label, orders: 0, value: 0 };
-    bucket.orders += 1;
-    if (!isCancelled) bucket.value += validValue;
-    buckets.set(key, bucket);
-  }
-
-  const sellerEntries = [...sellerTotals.entries()].sort((left, right) => right[1].value - left[1].value).slice(0, 5);
-  const topSellers = await Promise.all(sellerEntries.map(async ([sellerId, totals]) => {
-    if (!sellerId) return { id: sellerId, name: 'Unknown seller', ...totals };
-    const seller = await db.collection('sellers').doc(sellerId).get();
-    return { id: sellerId, name: String(seller.get('name') || 'Unnamed seller'), ...totals };
-  }));
-
-  return {
-    period,
-    orderCount: orders.length,
-    orderValue,
-    completedOrders,
-    completedValue,
-    cancelledOrders,
-    averageOrderValue: eligibleOrders ? orderValue / eligibleOrders : 0,
-    trend: [...buckets.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([, bucket]) => bucket),
-    statuses: [...statuses.entries()].map(([status, count]) => ({ status, count })).sort((left, right) => right.count - left.count),
-    paymentMethods: [...paymentMethods.entries()].map(([method, count]) => ({ method, count })).sort((left, right) => right.count - left.count),
-    topSellers,
-    generatedAt: now.toISOString(),
-  };
+export async function getAdminAnalyticsOrderRows(
+  period: AdminAnalyticsPeriod = '30d',
+  filters: Partial<AdminAnalyticsFilters> = {},
+) {
+  await requireSuperAdmin();
+  const normalized = normalizeAdminAnalyticsFilters(period, filters);
+  return loadAdminAnalyticsOrderRows(period, normalized);
 }

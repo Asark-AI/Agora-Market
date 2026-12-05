@@ -35,7 +35,8 @@ export type AuditAction =
   | 'RIDER_APPLICATION_REJECTED'
   | 'RIDER_ACCOUNT_SUSPENDED'
   | 'RIDER_ACCOUNT_REACTIVATED'
-  | 'RIDER_REQUIREMENTS_UPDATED';
+  | 'RIDER_REQUIREMENTS_UPDATED'
+  | 'ANALYTICS_REPORT_EXPORTED';
 
 export async function writeAuditLog({ admin, action, targetType, targetId, reason, success, metadata = {}, requestId = `req_${randomUUID()}` }: {
   admin: AdminIdentity;

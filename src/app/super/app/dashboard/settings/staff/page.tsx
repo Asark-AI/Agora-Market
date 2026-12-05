@@ -12,8 +12,6 @@ import { collection, doc, updateDoc, getFirestore } from 'firebase/firestore';
 import { Badge } from '@/app/super/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/app/super/components/ui/select';
 import { useToast } from '@/app/super/hooks/use-toast';
-import { errorEmitter } from '@/app/super/firebase';
-import { FirestorePermissionError } from '@/app/super/firebase/errors';
 import { Input } from '@/app/super/components/ui/input';
 import { Tabs, TabsTrigger, TabsList } from '@/app/super/components/ui/tabs';
 
@@ -33,12 +31,44 @@ export interface StaffMember {
     };
 }
 
+type StaffDepartment = NonNullable<StaffMember['department']>;
+type AssignableStaffRole = Exclude<NonNullable<StaffMember['role']>, 'Pending'>;
+
+const staffDepartments = new Set<string>(['Customer Service', 'Marketing', 'Finance', 'Unassigned']);
+const assignableStaffRoles = new Set<string>(['Admin', 'Manager', 'Agent']);
+
+function isStaffDepartment(value: unknown): value is StaffDepartment {
+    return typeof value === 'string' && staffDepartments.has(value);
+}
+
+function isAssignableStaffRole(value: unknown): value is AssignableStaffRole {
+    return typeof value === 'string' && assignableStaffRoles.has(value);
+}
+
+function staffName(member: StaffMember) {
+    return typeof member.name === 'string' && member.name.trim() ? member.name : 'Unnamed staff member';
+}
+
+function staffStatus(member: StaffMember) {
+    return typeof member.status === 'string' && member.status.trim() ? member.status : 'Unknown';
+}
+
+function joinedDateLabel(value: unknown) {
+    if (typeof value !== 'string' || !value) return 'Date unavailable';
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleDateString();
+}
+
 export default function StaffManagementPage() {
     const firestore = getFirestore();
     const { toast } = useToast();
+    const [reloadKey, setReloadKey] = useState(0);
     
-    const staffCollection = useMemoFirebase(() => collection(firestore, 'staff'), [firestore]);
-    const { data: staff, isLoading: loading } = useCollection<StaffMember>(staffCollection);
+    const staffCollection = useMemoFirebase(() => collection(firestore, 'staff'), [firestore, reloadKey]);
+    const { data: staff, isLoading: loading, error: staffError } = useCollection<StaffMember>(
+        staffCollection,
+        { propagatePermissionErrors: false },
+    );
     
     const [searchTerm, setSearchTerm] = useState('');
     const [statusFilter, setStatusFilter] = useState('all');
@@ -46,20 +76,19 @@ export default function StaffManagementPage() {
 
     const handleUpdateStaff = (id: string, updates: Partial<StaffMember>) => {
         const staffDocRef = doc(firestore, 'staff', id);
-        updateDoc(staffDocRef, updates)
+        void updateDoc(staffDocRef, updates)
             .then(() => {
                 toast({
                     title: "Staff Updated",
                     description: "The staff member's details have been successfully updated.",
                 });
             })
-            .catch((serverError) => {
-                const permissionError = new FirestorePermissionError({
-                    path: staffDocRef.path,
-                    operation: 'update',
-                    requestResourceData: updates,
+            .catch(() => {
+                toast({
+                    variant: 'destructive',
+                    title: 'Staff update failed',
+                    description: 'Could not save this change. Check your Super Admin access and try again.',
                 });
-                errorEmitter.emit('permission-error', permissionError);
             });
     };
     
@@ -68,11 +97,11 @@ export default function StaffManagementPage() {
         return staff
             .filter(member => {
                 if (statusFilter === 'all') return true;
-                return member.status.toLowerCase() === statusFilter;
+                return staffStatus(member).toLowerCase() === statusFilter;
             })
             .filter(member => 
-                member.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                member.email.toLowerCase().includes(searchTerm.toLowerCase())
+                staffName(member).toLowerCase().includes(searchTerm.toLowerCase()) ||
+                (typeof member.email === 'string' && member.email.toLowerCase().includes(searchTerm.toLowerCase()))
             );
     }, [staff, searchTerm, statusFilter]);
 
@@ -86,8 +115,8 @@ export default function StaffManagementPage() {
     };
     
     const totalStaff = staff?.length || 0;
-    const pendingApprovals = staff?.filter(s => s.status === 'Pending').length || 0;
-    const activeStaff = staff?.filter(s => s.status === 'Active').length || 0;
+    const pendingApprovals = staff?.filter(s => staffStatus(s) === 'Pending').length || 0;
+    const activeStaff = staff?.filter(s => staffStatus(s) === 'Active').length || 0;
 
 
     return (
@@ -109,7 +138,7 @@ export default function StaffManagementPage() {
                         <Users className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">{loading ? <Skeleton className="h-8 w-12"/> : totalStaff}</div>
+                        <div className="text-2xl font-bold">{loading ? <Skeleton className="h-8 w-12"/> : staffError ? '—' : totalStaff}</div>
                         <p className="text-xs text-muted-foreground">members in the organization</p>
                     </CardContent>
                 </Card>
@@ -119,7 +148,7 @@ export default function StaffManagementPage() {
                         <UserX className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">{loading ? <Skeleton className="h-8 w-12"/> : pendingApprovals}</div>
+                        <div className="text-2xl font-bold">{loading ? <Skeleton className="h-8 w-12"/> : staffError ? '—' : pendingApprovals}</div>
                         <p className="text-xs text-muted-foreground">awaiting admin confirmation</p>
                     </CardContent>
                 </Card>
@@ -129,7 +158,7 @@ export default function StaffManagementPage() {
                         <UserCheck className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">{loading ? <Skeleton className="h-8 w-12"/> : activeStaff}</div>
+                        <div className="text-2xl font-bold">{loading ? <Skeleton className="h-8 w-12"/> : staffError ? '—' : activeStaff}</div>
                         <p className="text-xs text-muted-foreground">currently active members</p>
                     </CardContent>
                 </Card>
@@ -158,7 +187,12 @@ export default function StaffManagementPage() {
                         </TabsList>
                     </Tabs>
                     
-                    {loading ? (
+                    {staffError ? (
+                        <div role="alert" className="mt-4 flex flex-col gap-3 rounded-lg border border-rose-300/30 bg-rose-500/10 p-4 text-sm text-rose-200 sm:flex-row sm:items-center sm:justify-between">
+                            <p>Staff records could not be loaded. Confirm your Super Admin session and try again.</p>
+                            <Button variant="outline" onClick={() => setReloadKey((key) => key + 1)}>Retry</Button>
+                        </div>
+                    ) : loading ? (
                         <div className="space-y-2 mt-4">
                             {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-16 w-full" />)}
                         </div>
@@ -176,30 +210,39 @@ export default function StaffManagementPage() {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {filteredStaff.map((member) => (
+                                {filteredStaff.map((member) => {
+                                    const name = staffName(member);
+                                    const status = staffStatus(member);
+                                    const avatarSrc = typeof member.avatar?.src === 'string' ? member.avatar.src : '';
+                                    const email = typeof member.email === 'string' && member.email ? member.email : 'No email recorded';
+                                    const department = isStaffDepartment(member.department) ? member.department : undefined;
+                                    const role = isAssignableStaffRole(member.role) ? member.role : undefined;
+                                    return (
                                     <TableRow key={member.id}>
                                         <TableCell>
                                             <div className="flex items-center gap-3">
                                                 <Avatar>
-                                                    <AvatarImage src={member.avatar.src} alt={member.name} data-ai-hint={member.avatar.hint} />
-                                                    <AvatarFallback>{member.name.substring(0, 1)}</AvatarFallback>
+                                                    {avatarSrc && <AvatarImage src={avatarSrc} alt={name} />}
+                                                    <AvatarFallback>{name.substring(0, 1).toUpperCase()}</AvatarFallback>
                                                 </Avatar>
                                                 <div>
-                                                    <p className="font-medium">{member.name}</p>
-                                                    <p className="text-sm text-muted-foreground">{member.email}</p>
+                                                    <p className="font-medium">{name}</p>
+                                                    <p className="text-sm text-muted-foreground">{email}</p>
                                                 </div>
                                             </div>
                                         </TableCell>
                                         <TableCell>
-                                            <Badge variant={getStatusVariant(member.status)}>{member.status}</Badge>
+                                            <Badge variant={getStatusVariant(status)}>{status}</Badge>
                                         </TableCell>
                                         <TableCell>
-                                             {member.status === 'Pending' ? (
+                                             {status === 'Pending' ? (
                                                 <span className="text-muted-foreground text-xs">Unassigned</span>
                                              ) : (
                                                 <Select
-                                                    value={member.department}
-                                                    onValueChange={(value) => handleUpdateStaff(member.id, { department: value as any })}
+                                                    value={department}
+                                                    onValueChange={(value) => {
+                                                        if (isStaffDepartment(value)) handleUpdateStaff(member.id, { department: value });
+                                                    }}
                                                 >
                                                     <SelectTrigger className="w-40 text-xs h-8">
                                                         <SelectValue placeholder="Select dept." />
@@ -214,12 +257,14 @@ export default function StaffManagementPage() {
                                              )}
                                         </TableCell>
                                         <TableCell>
-                                             {member.status === 'Pending' ? (
+                                             {status === 'Pending' ? (
                                                 <span className="text-muted-foreground text-xs">Awaiting approval</span>
                                              ) : (
                                                 <Select
-                                                    value={member.role}
-                                                    onValueChange={(value) => handleUpdateStaff(member.id, { role: value as any })}
+                                                    value={role}
+                                                    onValueChange={(value) => {
+                                                        if (isAssignableStaffRole(value)) handleUpdateStaff(member.id, { role: value });
+                                                    }}
                                                 >
                                                     <SelectTrigger className="w-36 text-xs h-8">
                                                         <SelectValue placeholder="Select role" />
@@ -232,9 +277,9 @@ export default function StaffManagementPage() {
                                                 </Select>
                                              )}
                                         </TableCell>
-                                        <TableCell>{new Date(member.joinedDate).toLocaleDateString()}</TableCell>
+                                        <TableCell>{joinedDateLabel(member.joinedDate)}</TableCell>
                                         <TableCell className="text-right">
-                                            {member.status === 'Pending' ? (
+                                            {status === 'Pending' ? (
                                                 <div className="flex gap-2 justify-end">
                                                     <Button variant="outline" size="sm" onClick={() => handleUpdateStaff(member.id, { status: 'Active', role: 'Agent', department: 'Unassigned' })}>
                                                         <Check className="mr-2 h-4 w-4" /> Approve
@@ -250,12 +295,13 @@ export default function StaffManagementPage() {
                                             )}
                                         </TableCell>
                                     </TableRow>
-                                ))}
+                                    );
+                                })}
                             </TableBody>
                         </Table>
                         </div>
                     )}
-                     {!loading && filteredStaff.length === 0 && (
+                     {!loading && !staffError && filteredStaff.length === 0 && (
                         <div className="text-center py-10 text-muted-foreground">
                             <p>No staff members found.</p>
                             <p className="text-xs">Try adjusting your search or filter.</p>

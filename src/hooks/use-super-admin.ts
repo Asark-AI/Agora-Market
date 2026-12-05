@@ -25,6 +25,7 @@ export function useSuperAdmin() {
   const [claimsLoading, setClaimsLoading] = useState(true);
   const [snapshot, setSnapshot] = useState<SuperAdminSnapshot>(emptySnapshot);
   const [dataLoading, setDataLoading] = useState(true);
+  const [hasLoadedData, setHasLoadedData] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -37,7 +38,7 @@ export function useSuperAdmin() {
       }
       setClaimsLoading(true);
       try {
-        const token = await firebaseUser.getIdTokenResult(true);
+        const token = await firebaseUser.getIdTokenResult();
         if (active) setIsSuperAdmin(token.claims.role === 'super_admin');
       } catch (claimError) {
         console.error('Unable to verify admin claims:', claimError);
@@ -70,6 +71,7 @@ export function useSuperAdmin() {
         const result = await getAdminData(view, search);
         setSnapshot((current) => ({ ...current, [view]: result.records }));
       }
+      setHasLoadedData(true);
     } catch (dataError) {
       console.error('Unable to load admin data:', dataError);
       setError('Unable to load admin data. Please retry.');
@@ -147,5 +149,5 @@ export function useSuperAdmin() {
     await refresh(type === 'product' ? 'products' : type === 'seller' ? 'sellers' : 'users');
   };
 
-  return { user, logOut, isSuperAdmin, authLoading, claimsLoading, dataLoading, snapshot, error, refresh, deleteUser, deleteUsers, deleteProduct, deleteSeller, moderate };
+  return { user, logOut, isSuperAdmin, authLoading, claimsLoading, dataLoading, hasLoadedData, snapshot, error, refresh, deleteUser, deleteUsers, deleteProduct, deleteSeller, moderate };
 }

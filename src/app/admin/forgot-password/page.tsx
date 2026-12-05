@@ -38,7 +38,7 @@ export default function AdminForgotPasswordPage() {
         <p className="mt-2 text-sm leading-6 text-[#627067]">Enter your administrator email. If it belongs to an eligible Super Admin account, we will send a one-time reset link.</p>
         {submitted ? (
           <div role="status" className="mt-7 rounded-xl border border-[#cfe1d2] bg-[#f2f8f3] p-4 text-sm leading-6 text-[#365943]">
-            If an eligible Agora Admin account uses that address, password-reset instructions will arrive shortly. The reset link will not sign you in; you must return here and complete MFA.
+            If an eligible Agora Admin account uses that address, password-reset instructions will arrive shortly. The reset link will not sign you in; return here to sign in with your verified Super Admin account.
           </div>
         ) : (
           <form onSubmit={submit} className="mt-7 space-y-5">

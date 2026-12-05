@@ -4,26 +4,29 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  getMultiFactorResolver,
   multiFactor,
-  signInWithEmailAndPassword,
   signOut,
   TotpMultiFactorGenerator,
-  type MultiFactorError,
   type MultiFactorResolver,
-  type TotpSecret,
   type User,
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
+import { hasTotpSecondFactor } from '@/lib/admin-mfa';
+import { AuthFormSkeleton } from '@/components/auth-form-skeleton';
+import {
+  beginAdminSignIn,
+  createAdminSession,
+  completeTotpSignIn,
+} from '@/lib/mfa-sign-in';
 
-type Stage = 'credentials' | 'totp' | 'enrollment';
+type SignInStage = 'credentials' | 'totp';
 
 function authFailureMessage(error: unknown, fallback: string) {
   const code = (error as { code?: string })?.code;
   if (code === 'auth/network-request-failed') return 'Could not reach Firebase Authentication. Check your connection and try again.';
-  if (code === 'auth/operation-not-allowed' || code === 'auth/admin-restricted-operation') {
-    return 'TOTP MFA is not enabled for this Firebase project. Upgrade the project to Firebase Authentication with Identity Platform and enable TOTP MFA.';
-  }
+  if (code === 'auth/invalid-verification-code') return 'That authenticator code was not accepted. Check your device clock and try the current code.';
+  if (code === 'auth/invalid-multi-factor-session') return 'The authenticator challenge expired. Sign in again and retry.';
+  if (code === 'auth/operation-not-allowed' || code === 'auth/admin-restricted-operation') return 'Super Admin email and password sign-in is not enabled for this Firebase project.';
   if (code === 'auth/too-many-requests') return 'Too many sign-in attempts. Wait a while before trying again.';
   if (code === 'auth/user-disabled') return 'This Admin account is disabled. Contact Agora support.';
   if (code === 'auth/invalid-api-key' || code === 'auth/configuration-not-found') {
@@ -51,16 +54,14 @@ async function reportFailedLogin() {
 
 export default function AdminSignInPage() {
   const router = useRouter();
-  const [stage, setStage] = useState<Stage>('credentials');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [code, setCode] = useState('');
   const [message, setMessage] = useState('');
   const [messageType, setMessageType] = useState<'error' | 'notice'>('notice');
   const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState<SignInStage>('credentials');
   const [resolver, setResolver] = useState<MultiFactorResolver | null>(null);
-  const [pendingUser, setPendingUser] = useState<User | null>(null);
-  const [totpSecret, setTotpSecret] = useState<TotpSecret | null>(null);
+  const [code, setCode] = useState('');
 
   const finishAdminSignIn = async (user: User) => {
     if (!auth) throw new Error('Admin sign-in is unavailable.');
@@ -74,29 +75,24 @@ export default function AdminSignInPage() {
       throw new Error('This account is not provisioned for Super Admin access. Contact an authorized Agora administrator.');
     }
 
-    const hasTotp = multiFactor(user).enrolledFactors
-      .some((factor) => factor.factorId === TotpMultiFactorGenerator.FACTOR_ID);
+    const hasTotp = multiFactor(user).enrolledFactors.some(
+      (factor) => factor.factorId === TotpMultiFactorGenerator.FACTOR_ID,
+    );
     if (!hasTotp) {
-      const session = await multiFactor(user).getSession();
-      const secret = await TotpMultiFactorGenerator.generateSecret(session);
-      setPendingUser(user);
-      setTotpSecret(secret);
-      setCode('');
-      setStage('enrollment');
-      setMessageType('notice');
-      setMessage('Set up an authenticator app before opening the Admin workspace.');
+      router.replace('/admin/mfa-setup');
       return;
     }
 
-    const idToken = await user.getIdToken(true);
-    const response = await fetch('/api/admin/auth/session', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${idToken}` },
-      cache: 'no-store',
-    });
-    if (!response.ok) {
+    if (!hasTotpSecondFactor(token.claims)) {
       await signOut(auth);
-      throw new Error('Admin sign-in requires verified email and TOTP MFA. Check the Identity Platform MFA configuration.');
+      throw new Error('The authenticator step was not verified. Sign in again and enter a current code.');
+    }
+
+    try {
+      await createAdminSession(user);
+    } catch (error) {
+      await signOut(auth);
+      throw error;
     }
     router.replace('/super/app/dashboard');
   };
@@ -112,31 +108,19 @@ export default function AdminSignInPage() {
     setMessageType('notice');
     setMessage('');
     try {
-      const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
-      await finishAdminSignIn(credential.user);
-    } catch (error) {
-      const authError = error as MultiFactorError;
-      if (authError.code === 'auth/multi-factor-auth-required') {
-        const nextResolver = getMultiFactorResolver(auth, authError);
-        const totpHint = nextResolver.hints.find(
-          (hint) => hint.factorId === TotpMultiFactorGenerator.FACTOR_ID,
-        );
-        if (!totpHint) {
-          void reportFailedLogin();
-          setMessageType('error');
-          setMessage('This account has no supported TOTP factor. Contact Agora support to recover access.');
-        } else {
-          setResolver(nextResolver);
-          setCode('');
-          setStage('totp');
-          setMessageType('notice');
-          setMessage('Enter the six-digit code from your authenticator app.');
-        }
-      } else {
-        void reportFailedLogin();
-        setMessageType('error');
-        setMessage(authFailureMessage(error, 'The sign-in details could not be verified. Check your credentials and try again.'));
+      const result = await beginAdminSignIn(auth, email.trim(), password);
+      if (result.status === 'totp-required') {
+        setResolver(result.resolver);
+        setCode('');
+        setStage('totp');
+        setMessage('Enter the six-digit code from your authenticator app.');
+        return;
       }
+      await finishAdminSignIn(result.user);
+    } catch (error) {
+      void reportFailedLogin();
+      setMessageType('error');
+      setMessage(authFailureMessage(error, 'The sign-in details could not be verified. Check your credentials and try again.'));
     } finally {
       setBusy(false);
       setPassword('');
@@ -145,74 +129,28 @@ export default function AdminSignInPage() {
 
   const submitTotp = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!resolver || !auth || !/^\d{6}$/.test(code)) {
-      setMessageType('error');
-      setMessage('Enter a valid six-digit authenticator code.');
-      return;
-    }
-    const hint = resolver.hints.find(
-      (factor) => factor.factorId === TotpMultiFactorGenerator.FACTOR_ID,
-    );
-    if (!hint) {
-      setMessageType('error');
-      setMessage('A TOTP factor is not available for this account. Contact Agora support.');
-      return;
-    }
+    if (!auth || !resolver || !/^\d{6}$/.test(code)) return;
+
     setBusy(true);
     setMessageType('notice');
     setMessage('');
     try {
-      const assertion = TotpMultiFactorGenerator.assertionForSignIn(hint.uid, code);
-      const credential = await resolver.resolveSignIn(assertion);
+      const credential = await completeTotpSignIn(resolver, code);
       setResolver(null);
       await finishAdminSignIn(credential.user);
     } catch (error) {
       void reportFailedLogin();
       setCode('');
       setMessageType('error');
-      setMessage(authFailureMessage(error, 'That authenticator code was not accepted. Check the time on your device and try again.'));
+      setMessage(authFailureMessage(error, 'That authenticator code could not be verified. Try the current code.'));
     } finally {
       setBusy(false);
     }
   };
 
-  const enrollTotp = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!pendingUser || !totpSecret || !/^\d{6}$/.test(code)) {
-      setMessageType('error');
-      setMessage('Enter a valid six-digit authenticator code.');
-      return;
-    }
-    setBusy(true);
-    setMessageType('notice');
-    setMessage('');
-    try {
-      const assertion = TotpMultiFactorGenerator.assertionForEnrollment(totpSecret, code);
-      await multiFactor(pendingUser).enroll(assertion, 'Agora Admin authenticator');
-      if (auth) await signOut(auth);
-      setPendingUser(null);
-      setTotpSecret(null);
-      setCode('');
-      setStage('credentials');
-      setMessageType('notice');
-      setMessage('Authenticator setup is complete. Sign in again and enter a fresh code to continue.');
-    } catch (error) {
-      void reportFailedLogin();
-      setCode('');
-      setMessageType('error');
-      setMessage(authFailureMessage(error, 'That authenticator code was not accepted. Check the time on your device and try again.'));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const cancelMfa = async () => {
-    if (pendingUser && auth?.currentUser?.uid === pendingUser.uid) {
-      await signOut(auth);
-    }
+  const returnToCredentials = async () => {
+    if (auth?.currentUser) await signOut(auth);
     setResolver(null);
-    setPendingUser(null);
-    setTotpSecret(null);
     setCode('');
     setStage('credentials');
     setMessageType('notice');
@@ -226,12 +164,13 @@ export default function AdminSignInPage() {
           <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#a06d16]">Agora Admin</p>
           <h1 className="mt-3 text-3xl font-semibold tracking-tight">Secure sign in</h1>
           <p className="mt-2 text-sm leading-6 text-[#627067]">
-            Super Admin access requires a verified email and an authenticator-app code.
+            Super Admin access requires a verified email, a provisioned account, and an authenticator code.
           </p>
         </header>
 
-        {stage === 'credentials' && (
-          <form onSubmit={submitCredentials} className="space-y-5">
+        {busy ? (
+          <AuthFormSkeleton fieldCount={stage === 'credentials' ? 2 : 1} tone="light" statusText={stage === 'credentials' ? 'Verifying your administrator sign-in...' : 'Verifying your authenticator code...'} />
+        ) : stage === 'credentials' ? <form onSubmit={submitCredentials} className="space-y-5">
             <label className="block space-y-2 text-sm font-medium">
               Administrator email
               <input
@@ -259,62 +198,39 @@ export default function AdminSignInPage() {
               disabled={busy}
               className="h-12 w-full rounded-lg bg-[#173b2b] font-semibold text-white transition hover:bg-[#112b23] disabled:cursor-wait disabled:opacity-60"
             >
-              {busy ? 'Verifying...' : 'Continue securely'}
+              Continue securely
             </button>
-          </form>
-        )}
-
-        {stage === 'totp' && (
-          <form onSubmit={submitTotp} className="space-y-5">
-            <label className="block space-y-2 text-sm font-medium">
-              Authenticator code
-              <input
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9]{6}"
-                maxLength={6}
-                required
-                value={code}
-                onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
-                className="h-12 w-full rounded-lg border border-[#cfd8d0] bg-white px-3 text-center font-mono text-xl tracking-[0.35em] outline-none focus:border-[#173b2b] focus:ring-2 focus:ring-[#173b2b]/15"
-              />
-            </label>
-            <button type="submit" disabled={busy} className="h-12 w-full rounded-lg bg-[#173b2b] font-semibold text-white disabled:opacity-60">
-              {busy ? 'Checking code...' : 'Verify and sign in'}
-            </button>
-          </form>
-        )}
-
-        {stage === 'enrollment' && pendingUser && totpSecret && (
-          <form onSubmit={enrollTotp} className="space-y-5">
-            <div className="rounded-lg border border-[#e1e9e1] bg-[#f7faf7] p-4 text-sm leading-6">
-              <p className="font-semibold">Add Agora Admin to your authenticator</p>
-              <p className="mt-2 text-[#627067]">Add this account manually using the TOTP key below. Keep the key private.</p>
-              <p className="mt-3 break-all rounded-md bg-white p-3 font-mono text-xs">{totpSecret.secretKey}</p>
-              <p className="mt-2 break-all text-xs text-[#627067]">
-                Account: {pendingUser.email || email} · Issuer: Agora Admin
-              </p>
-            </div>
-            <label className="block space-y-2 text-sm font-medium">
-              Six-digit authenticator code
-              <input
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9]{6}"
-                maxLength={6}
-                required
-                value={code}
-                onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
-                className="h-12 w-full rounded-lg border border-[#cfd8d0] bg-white px-3 text-center font-mono text-xl tracking-[0.35em] outline-none focus:border-[#173b2b] focus:ring-2 focus:ring-[#173b2b]/15"
-              />
-            </label>
-            <button type="submit" disabled={busy} className="h-12 w-full rounded-lg bg-[#173b2b] font-semibold text-white disabled:opacity-60">
-              {busy ? 'Enabling MFA...' : 'Enable authenticator'}
-            </button>
-          </form>
-        )}
+        </form> : <form onSubmit={submitTotp} className="space-y-5">
+          <label className="block space-y-2 text-sm font-medium">
+            Authenticator code
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              required
+              autoFocus
+              value={code}
+              onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+              className="h-12 w-full rounded-lg border border-[#cfd8d0] bg-white px-3 text-center font-mono text-xl tracking-[0.35em] outline-none focus:border-[#173b2b] focus:ring-2 focus:ring-[#173b2b]/15"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={busy || !/^\d{6}$/.test(code)}
+            className="h-12 w-full rounded-lg bg-[#173b2b] font-semibold text-white transition hover:bg-[#112b23] disabled:cursor-wait disabled:opacity-60"
+          >
+            Verify and sign in
+          </button>
+          <button
+            type="button"
+            onClick={() => void returnToCredentials()}
+            className="h-11 w-full rounded-lg border border-[#cfd8d0] font-medium text-[#173b2b]"
+          >
+            Use a different account
+          </button>
+        </form>}
 
         {message && (
           <p
@@ -328,11 +244,6 @@ export default function AdminSignInPage() {
           >
             {message}
           </p>
-        )}
-        {stage !== 'credentials' && (
-          <button type="button" onClick={() => void cancelMfa()} className="mt-4 w-full text-sm font-medium text-[#526057] underline underline-offset-4">
-            Cancel and return to sign in
-          </button>
         )}
         <div className="mt-7 flex items-center justify-between border-t border-[#e8ece7] pt-5 text-sm">
           <Link href="/admin/forgot-password" className="font-medium text-[#173b2b] underline underline-offset-4">Forgot password?</Link>

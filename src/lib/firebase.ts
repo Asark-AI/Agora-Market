@@ -4,6 +4,7 @@ import { initializeApp, getApps, getApp, type FirebaseApp } from "firebase/app";
 import { getAuth, type Auth } from "firebase/auth";
 import { initializeFirestore, type Firestore } from "firebase/firestore";
 import { getStorage, type FirebaseStorage } from "firebase/storage";
+import { getDatabase, type Database } from "firebase/database";
 
 const getFirebaseEnvValue = (value: string | undefined, fallback: string) => {
   if (typeof value === 'string' && value.trim()) {
@@ -27,6 +28,7 @@ let app: FirebaseApp | null = null;
 let auth: Auth | null = null;
 let db: Firestore | null = null;
 let storage: FirebaseStorage | null = null;
+let database: Database | null = null;
 
 try {
   const hasValidApiKey = typeof firebaseConfig.apiKey === 'string' && firebaseConfig.apiKey.startsWith('AIza');
@@ -38,6 +40,8 @@ try {
       ignoreUndefinedProperties: true,
     });
     storage = getStorage(app);
+    const databaseUrl = getFirebaseEnvValue(process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL, '');
+    if (databaseUrl) database = getDatabase(app, databaseUrl);
   } else {
     // Avoid throwing during SSR when env vars are not set.
     // App components that require Firebase should guard against null values.
@@ -52,6 +56,7 @@ try {
   auth = null;
   db = null;
   storage = null;
+  database = null;
 }
 
-export { app, auth, db, storage };
+export { app, auth, db, database, storage };

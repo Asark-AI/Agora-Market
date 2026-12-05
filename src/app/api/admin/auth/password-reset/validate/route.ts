@@ -73,8 +73,7 @@ export async function POST(request: Request) {
     if (resetCode.requestType !== 'PASSWORD_RESET' || typeof resetCode.email !== 'string') return invalidLink();
 
     const user = await getAdminAuth().getUserByEmail(resetCode.email);
-    const hasTotp = user.multiFactor?.enrolledFactors.some((factor) => factor.factorId === 'totp') === true;
-    if (user.disabled || !user.emailVerified || user.customClaims?.role !== 'super_admin' || !hasTotp) {
+    if (user.disabled || !user.emailVerified || user.customClaims?.role !== 'super_admin') {
       return invalidLink();
     }
 

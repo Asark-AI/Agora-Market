@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { confirmPasswordReset, signOut, verifyPasswordResetCode } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
+import { AuthFormSkeleton } from '@/components/auth-form-skeleton';
 
 const strongPassword = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).{12,}$/;
 
@@ -106,7 +107,7 @@ export default function AdminResetPasswordPage() {
       setPassword('');
       setConfirmPassword('');
       setStatus('success');
-      setMessage('Your password has been changed. Sign in again and complete TOTP verification to access Agora Admin.');
+      setMessage('Your password has been changed. Sign in again with your verified Super Admin account to access Agora Admin.');
     } catch (error) {
       const code = (error as { code?: string })?.code;
       setMessage(friendlyResetError(error));
@@ -124,9 +125,13 @@ export default function AdminResetPasswordPage() {
       <section className="w-full max-w-md rounded-2xl border border-[#e0e7e0] bg-white p-6 shadow-[0_24px_70px_-42px_rgba(23,59,43,0.45)] sm:p-8">
         <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#a06d16]">Agora Admin</p>
         <h1 className="mt-3 text-3xl font-semibold tracking-tight">Choose a new password</h1>
-        <p className="mt-2 text-sm leading-6 text-[#627067]">Create a new password for your Super Admin account. You will need to sign in again and verify your authenticator.</p>
+        <p className="mt-2 text-sm leading-6 text-[#627067]">Create a new password for your Super Admin account. You will need to sign in again with your verified administrator account.</p>
 
-        {status === 'checking' && <p role="status" className="mt-7 text-sm text-[#627067]">Validating your secure reset link...</p>}
+        {status === 'checking' && (
+          <div className="mt-7">
+            <AuthFormSkeleton fieldCount={2} tone="light" statusText="Validating your secure reset link..." />
+          </div>
+        )}
         {status === 'ready' && (
           <form onSubmit={submit} className="mt-7 space-y-5">
             <p className="break-all rounded-lg bg-[#f7f8f6] p-3 text-sm text-[#536057]">Account: <strong>{email}</strong></p>

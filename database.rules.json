@@ -1,0 +1,31 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "marketplaceTelemetry": {
+      "presence": {
+        ".indexOn": ["lastSeen"],
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.hasChildren(['startedAt', 'lastSeen', 'pageViewedAt', 'page'])",
+          "$other": {
+            ".validate": "$other == 'startedAt' || $other == 'lastSeen' || $other == 'pageViewedAt' || $other == 'page'"
+          },
+          "startedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "lastSeen": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 5000 && newData.val() >= now - 90000"
+          },
+          "pageViewedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "page": {
+            ".validate": "newData.val() === 'home' || newData.val() === 'products' || newData.val() === 'product' || newData.val() === 'search' || newData.val() === 'cart' || newData.val() === 'checkout' || newData.val() === 'seller' || newData.val() === 'rider' || newData.val() === 'profile' || newData.val() === 'other'"
+          }
+        }
+      }
+    }
+  }
+}

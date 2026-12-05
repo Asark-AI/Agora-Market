@@ -1,5 +1,7 @@
 'use server';
 
+import { revalidateTag } from 'next/cache';
+
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import { requireSuperAdminToken } from '@/lib/server/admin-auth';
 import { writeAuditLog } from '@/lib/server/admin-audit';
@@ -148,6 +150,7 @@ export async function deleteAdminSeller(idToken: string, sellerId: string, reaso
       }, { merge: true }));
     }
     await Promise.all(ownerUpdates);
+    revalidateTag('public-storefront');
     await writeAuditLog({
       admin,
       action: 'DELETE_SELLER',
@@ -210,6 +213,7 @@ export async function approveAdminSeller(idToken: string, sellerId: string, reas
       });
     });
     await batch.commit();
+    revalidateTag('public-storefront');
   } catch (error) {
     await auth.setCustomUserClaims(ownerId, previousClaims);
     await writeAuditLog({ admin, action: 'APPROVE_SELLER', targetType: 'seller', targetId: sellerId, reason: cleanReason, success: false, metadata: { ownerId } });
@@ -235,6 +239,7 @@ export async function deleteAdminProduct(idToken: string, sellerId: string, prod
 
   try {
     await getAdminDb().collection('sellers').doc(sellerId).collection('products').doc(productId).delete();
+    revalidateTag('public-storefront');
     await writeAuditLog({ admin, action: 'DELETE_PRODUCT', targetType: 'product', targetId: productId, reason: reason.trim(), success: true, metadata: { sellerId } });
   } catch {
     await writeAuditLog({ admin, action: 'DELETE_PRODUCT', targetType: 'product', targetId: productId, reason: reason.trim(), success: false, metadata: { sellerId } });
@@ -266,6 +271,7 @@ async function moderateDocument(idToken: string, targetType: ModerationTarget, t
     await getAdminAuth().updateUser(targetId, { disabled: nextStatus === 'suspended' });
   }
   await ref.update({ status: nextStatus, moderationReason: cleanReason, moderatedBy: admin.uid, moderatedAt: new Date() });
+  if (targetType === 'seller' || targetType === 'product') revalidateTag('public-storefront');
   await writeAuditLog({ admin, action: `${nextStatus === 'approved' ? 'APPROVE' : nextStatus === 'rejected' ? 'REJECT' : nextStatus === 'suspended' ? 'SUSPEND' : nextStatus === 'archived' ? 'ARCHIVE' : 'RESTORE'}_${targetType.toUpperCase()}` as never, targetType, targetId, reason: cleanReason, success: true, metadata: { from: currentStatus, to: nextStatus, sellerId } });
 }
 

@@ -2,6 +2,7 @@ import 'server-only';
 
 import { applicationDefault, cert, getApps, initializeApp, type App } from 'firebase-admin/app';
 import { getAuth, type Auth } from 'firebase-admin/auth';
+import { getDatabase, type Database } from 'firebase-admin/database';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 
 let adminApp: App | null = null;
@@ -41,4 +42,15 @@ export function getAdminAuth(): Auth {
 
 export function getAdminDb(): Firestore {
   return getFirestore(getAdminApp());
+}
+
+export function getAdminRealtimeDatabase(): Database {
+  const databaseUrl = process.env.FIREBASE_DATABASE_URL?.trim();
+  if (!databaseUrl) throw new Error('FIREBASE_DATABASE_URL is required for marketplace presence.');
+  const app = getAdminApp();
+  const clientProjectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim();
+  if (clientProjectId && app.options.projectId && app.options.projectId !== clientProjectId) {
+    throw new Error('Firebase Admin and client project IDs must match for marketplace presence.');
+  }
+  return getDatabase(app, databaseUrl);
 }

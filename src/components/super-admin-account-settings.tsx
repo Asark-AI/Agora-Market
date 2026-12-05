@@ -118,7 +118,7 @@ export function SuperAdminAccountSettings() {
         await firebaseUser?.reload();
         if (firebaseUser && !firebaseUser.emailVerified) await sendEmailVerification(firebaseUser);
         setAccount({ email: normalizedEmail, emailVerified: false });
-        toast({ title: 'Verify your new email', description: 'Your admin session has ended. Verify the new address, then sign in again with MFA.' });
+        toast({ title: 'Verify your new email', description: 'Your admin session has ended. Verify the new address, then sign in again.' });
         setMode(null);
         await logOut();
         router.replace('/admin/sign-in');
@@ -126,7 +126,7 @@ export function SuperAdminAccountSettings() {
         if (!passwordPattern.test(newPassword)) throw new Error('Your new password does not meet the security requirements.');
         if (newPassword !== confirmPassword) throw new Error('Your new passwords do not match.');
         await callAccountApi({ action: 'change-password', password: newPassword });
-        toast({ title: 'Password updated', description: 'All sessions have been revoked. Sign in again and complete TOTP verification.' });
+        toast({ title: 'Password updated', description: 'All sessions have been revoked. Sign in again with your verified Super Admin account.' });
         setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');

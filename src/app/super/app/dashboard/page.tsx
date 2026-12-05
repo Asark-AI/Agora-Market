@@ -54,18 +54,18 @@ function statusTone(status: string) {
   return 'border-slate-200 bg-slate-50 text-slate-600';
 }
 
-function StatCard({ label, value, detail, icon: Icon, accent }: { label: string; value: number; detail: string; icon: typeof Users; accent: string }) {
+function StatCard({ label, value, detail, icon: Icon }: { label: string; value: number; detail: string; icon: typeof Users }) {
   return (
     <Card className="overflow-hidden border-slate-200/80 bg-white shadow-[0_12px_30px_-24px_rgba(15,23,42,0.45)]">
       <CardContent className="relative p-5">
-        <div className={`absolute right-0 top-0 h-20 w-20 rounded-bl-[32px] ${accent}`} />
+        <div className="absolute right-0 top-0 h-20 w-20 rounded-bl-[32px] bg-amber-300/10" />
         <div className="relative flex items-start justify-between gap-4">
           <div>
             <p className="text-sm font-medium text-slate-500">{label}</p>
             <p className="mt-3 font-headline text-3xl font-semibold tracking-tight">{value.toLocaleString()}</p>
             <p className="mt-2 text-xs text-slate-500">{detail}</p>
           </div>
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600"><Icon className="h-5 w-5" /></div>
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-300/10 text-amber-200"><Icon className="h-5 w-5" /></div>
         </div>
       </CardContent>
     </Card>
@@ -155,7 +155,7 @@ export default function SuperAdminPage() {
   const searchParams = useSearchParams();
   const view = searchParams.get('view') || 'overview';
   const pageTitle = view === 'overview' ? 'Admin overview' : `${view.charAt(0).toUpperCase()}${view.slice(1)} management`;
-  const { user, isSuperAdmin, authLoading, claimsLoading, dataLoading, snapshot, error, refresh, deleteUser, deleteUsers, deleteProduct, deleteSeller, moderate } = useSuperAdmin();
+  const { user, isSuperAdmin, authLoading, claimsLoading, dataLoading, hasLoadedData, snapshot, error, refresh, deleteUser, deleteUsers, deleteProduct, deleteSeller, moderate } = useSuperAdmin();
   const { toast } = useToast();
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
   const [moderatingKey, setModeratingKey] = useState<string | null>(null);
@@ -169,6 +169,11 @@ export default function SuperAdminPage() {
     if (!user) router.replace('/admin/sign-in');
     else if (!isSuperAdmin) router.replace('/');
   }, [authLoading, claimsLoading, isSuperAdmin, router, user]);
+
+  useEffect(() => {
+    const requestedSearch = searchParams.get('search');
+    if (requestedSearch && ['sellers', 'products'].includes(view)) setSearchTerm(requestedSearch);
+  }, [searchParams, view]);
 
   const recentSellers = useMemo(
     () => [...snapshot.sellers].sort((left, right) => String((right as SellerWithCreatedAt).createdAt ?? '').localeCompare(String((left as SellerWithCreatedAt).createdAt ?? ''))).slice(0, 6),
@@ -195,6 +200,7 @@ export default function SuperAdminPage() {
   );
   const selectedVisibleCount = selectableUserIds.filter((id) => selectedUserIds.includes(id)).length;
   const allVisibleUsersSelected = selectableUserIds.length > 0 && selectedVisibleCount === selectableUserIds.length;
+  const initialOverviewLoading = dataLoading && !hasLoadedData;
 
   useEffect(() => {
     setSelectedUserIds((current) => current.filter((id) => selectableUserIds.includes(id)));
@@ -459,13 +465,13 @@ export default function SuperAdminPage() {
       <div className="space-y-8">
         <section className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
           <div>
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Live platform view
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-amber-200/30 bg-amber-300/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-amber-200">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-300" /> Live platform view
             </div>
             <h2 className="font-headline text-3xl font-semibold tracking-tight sm:text-4xl">{pageTitle}</h2>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">A clear read on Agora&apos;s marketplace health, seller activity, and items waiting for review.</p>
           </div>
-          <div className="flex items-center gap-2 text-xs text-slate-500"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> Secure super-admin session</div>
+          <div className="flex items-center gap-2 text-xs text-slate-500"><CheckCircle2 className="h-4 w-4 text-amber-300" /> Secure super-admin session</div>
         </section>
 
         {error && (
@@ -482,7 +488,7 @@ export default function SuperAdminPage() {
 
         {view !== 'overview' && (
           <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_16px_35px_-28px_rgba(15,23,42,0.5)]">
-            <div className="flex flex-col gap-4 border-b border-slate-100 px-5 py-5 sm:px-6"><div><p className="text-xs font-semibold uppercase tracking-[0.22em] text-emerald-700">Operations workspace</p><h2 className="mt-2 font-headline text-2xl font-semibold capitalize">{view}</h2><p className="mt-1 text-sm text-slate-500">{view === 'solutions' ? 'Manage goal-based shopping templates for the public storefront.' : 'Search and review live marketplace records.'}</p></div>{view === 'users' && <div className="flex flex-wrap items-center justify-between gap-3"><label className="flex items-center gap-2 text-sm text-slate-600"><Checkbox checked={allVisibleUsersSelected ? true : selectedVisibleCount > 0 ? 'indeterminate' : false} onCheckedChange={(checked) => setSelectedUserIds(checked === true ? selectableUserIds : [])} aria-label="Select all visible users" />Select visible users</label><Button type="button" variant="destructive" size="sm" onClick={() => void handleBulkDeleteUsers()} disabled={selectedVisibleCount === 0 || deletingKey === 'users:bulk'}><Trash2 className="mr-2 size-4" />Delete selected ({selectedVisibleCount})</Button></div>}</div>
+            <div className="flex flex-col gap-4 border-b border-slate-100 px-5 py-5 sm:px-6"><div><p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber-200">Operations workspace</p><h2 className="mt-2 font-headline text-2xl font-semibold capitalize">{view}</h2><p className="mt-1 text-sm text-slate-500">{view === 'solutions' ? 'Manage goal-based shopping templates for the public storefront.' : 'Search and review live marketplace records.'}</p></div>{view === 'users' && <div className="flex flex-wrap items-center justify-between gap-3"><label className="flex items-center gap-2 text-sm text-slate-600"><Checkbox checked={allVisibleUsersSelected ? true : selectedVisibleCount > 0 ? 'indeterminate' : false} onCheckedChange={(checked) => setSelectedUserIds(checked === true ? selectableUserIds : [])} aria-label="Select all visible users" />Select visible users</label><Button type="button" variant="destructive" size="sm" onClick={() => void handleBulkDeleteUsers()} disabled={selectedVisibleCount === 0 || deletingKey === 'users:bulk'}><Trash2 className="mr-2 size-4" />Delete selected ({selectedVisibleCount})</Button></div>}</div>
 
             {view === 'solutions' && (
               <div className="border-b border-slate-100 bg-slate-50 p-5 sm:p-6">
@@ -589,7 +595,7 @@ export default function SuperAdminPage() {
                   </div>
                 </div>
                 <div className="mt-5 flex flex-wrap items-center gap-3">
-                  <Button type="button" onClick={() => void saveSolution()} disabled={solutionFormSaving} className="bg-emerald-700 text-white hover:bg-emerald-800">
+                  <Button type="button" onClick={() => void saveSolution()} disabled={solutionFormSaving} className="bg-amber-300 text-slate-950 hover:bg-amber-200">
                     {solutionFormSaving ? 'Saving…' : solutionDraft.id ? 'Update template' : 'Create template'}
                   </Button>
                   {solutionDraft.id && (
@@ -609,7 +615,7 @@ export default function SuperAdminPage() {
                   <div className="flex min-w-0 items-center gap-3">
                     {view === 'users' && record.id !== user.id && <Checkbox checked={selectedUserIds.includes(record.id)} onCheckedChange={(checked) => setSelectedUserIds((current) => checked === true ? [...new Set([...current, record.id])] : current.filter((id) => id !== record.id))} aria-label={`Select ${getRecordName(record, 'user')}`} disabled={deletingKey === 'users:bulk'} />}
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold">{getRecordName(record, 'Unnamed record')}{view === 'users' && record.id === user.id && <span className="ml-2 text-xs font-medium text-emerald-700">You</span>}</p>
+                      <p className="truncate text-sm font-semibold">{getRecordName(record, 'Unnamed record')}{view === 'users' && record.id === user.id && <span className="ml-2 text-xs font-medium text-amber-200">You</span>}</p>
                       <p className="mt-1 truncate text-xs text-slate-500">{view === 'solutions' ? `${String(solutionRecord?.category || 'Computing')} · ${solutionRecord?.status || 'draft'}` : `${getStatus(record)} · ${formatDate(recordWithMeta.createdAt)}`}</p>
                     </div>
                   </div>
@@ -639,28 +645,28 @@ export default function SuperAdminPage() {
           </section>
         )}
 
-        {view === 'overview' && dataLoading && <LoadingOverview />}
+        {view === 'overview' && initialOverviewLoading && <LoadingOverview />}
 
-        <section className={`${view === 'overview' && !dataLoading && !error ? '' : 'hidden'} grid gap-4 sm:grid-cols-2 xl:grid-cols-4`}>
-          <StatCard label="Total users" value={snapshot.metrics.users} detail="Registered marketplace accounts" icon={Users} accent="bg-emerald-100/70" />
-          <StatCard label="Active sellers" value={snapshot.metrics.activeSellers} detail={`${snapshot.metrics.sellers} seller profiles in total`} icon={Store} accent="bg-sky-100/70" />
-          <StatCard label="Applications to review" value={snapshot.metrics.pendingApplications} detail={`${snapshot.metrics.applications} applications in total`} icon={FileClock} accent="bg-amber-100/80" />
-          <StatCard label="Open reports" value={snapshot.metrics.openReports} detail={`${snapshot.metrics.reports} reports in total`} icon={AlertTriangle} accent="bg-rose-100/80" />
-          <StatCard label="Solution library" value={snapshot.metrics.solutions} detail="Goal-based shopping templates" icon={Package} accent="bg-violet-100/80" />
+        <section className={`${view === 'overview' && hasLoadedData ? '' : 'hidden'} grid gap-4 sm:grid-cols-2 xl:grid-cols-4`}>
+          <StatCard label="Total users" value={snapshot.metrics.users} detail="Registered marketplace accounts" icon={Users} />
+          <StatCard label="Active sellers" value={snapshot.metrics.activeSellers} detail={`${snapshot.metrics.sellers} seller profiles in total`} icon={Store} />
+          <StatCard label="Applications to review" value={snapshot.metrics.pendingApplications} detail={`${snapshot.metrics.applications} applications in total`} icon={FileClock} />
+          <StatCard label="Open reports" value={snapshot.metrics.openReports} detail={`${snapshot.metrics.reports} reports in total`} icon={AlertTriangle} />
+          <StatCard label="Solution library" value={snapshot.metrics.solutions} detail="Goal-based shopping templates" icon={Package} />
         </section>
 
-        <section className={`${view === 'overview' && !dataLoading && !error ? '' : 'hidden'} grid gap-5 xl:grid-cols-[1.35fr_1fr]`}>
+        <section className={`${view === 'overview' && hasLoadedData ? '' : 'hidden'} grid gap-5 xl:grid-cols-[1.35fr_1fr]`}>
           <Card className="border-slate-200/80 bg-white shadow-[0_16px_35px_-28px_rgba(15,23,42,0.5)]">
             <CardHeader className="flex-row items-center justify-between space-y-0 border-b border-slate-100 px-5 py-5 sm:px-6">
               <div><CardTitle className="font-headline text-xl">Seller network</CardTitle><p className="mt-1 text-sm text-slate-500">Seller profiles currently connected to Agora.</p></div>
-              <Button asChild variant="ghost" size="sm" className="text-emerald-700"><Link href="/super/app/dashboard?view=sellers">View all <ArrowUpRight className="ml-1 h-4 w-4" /></Link></Button>
+              <Button asChild variant="ghost" size="sm" className="text-amber-200"><Link href="/super/app/dashboard?view=sellers">View all <ArrowUpRight className="ml-1 h-4 w-4" /></Link></Button>
             </CardHeader>
             <CardContent className="p-0">
-              {dataLoading ? <div className="space-y-4 p-6">{Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-12 w-full" />)}</div> : recentSellers.length === 0 ? <div className="p-10 text-center text-sm text-slate-500">No seller profiles have been created yet.</div> : (
+              {initialOverviewLoading ? <div className="space-y-4 p-6">{Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-12 w-full" />)}</div> : recentSellers.length === 0 ? <div className="p-10 text-center text-sm text-slate-500">No seller profiles have been created yet.</div> : (
                 <div className="divide-y divide-slate-100">{recentSellers.map((seller) => (
                   <div key={seller.id} className="flex items-center justify-between gap-4 px-5 py-4 sm:px-6">
                     <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e4efe6] text-sm font-bold text-[#24553d]">{seller.name.charAt(0).toUpperCase()}</div>
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-300/10 text-sm font-bold text-amber-200">{seller.name.charAt(0).toUpperCase()}</div>
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold">{seller.name}</p>
                         <p className="truncate text-xs text-slate-500">{seller.businessType} · {seller.regionId || 'Region not set'}</p>
@@ -678,13 +684,13 @@ export default function SuperAdminPage() {
 
           <Card className="border-slate-200/80 bg-white shadow-[0_16px_35px_-28px_rgba(15,23,42,0.5)]">
             <CardHeader className="border-b border-slate-100 px-5 py-5 sm:px-6"><CardTitle className="font-headline text-xl">Review queue</CardTitle><p className="mt-1 text-sm text-slate-500">Applications and platform reports.</p></CardHeader>
-            <CardContent className="p-0">{dataLoading ? <div className="space-y-4 p-6">{Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-12 w-full" />)}</div> : recentApplications.length === 0 ? <div className="p-10 text-center text-sm text-slate-500">Your review queue is clear.</div> : <div className="divide-y divide-slate-100">{recentApplications.map((application) => <div key={application.id} className="flex items-center justify-between gap-3 px-5 py-4 sm:px-6"><div className="min-w-0"><p className="truncate text-sm font-semibold">{getRecordName(application, 'Seller application')}</p><p className="mt-1 text-xs text-slate-500">Seller application · {formatDate(application.createdAt)}</p></div><Badge variant="outline" className={statusTone(getStatus(application))}>{getStatus(application)}</Badge></div>)}</div>}</CardContent>
+            <CardContent className="p-0">{initialOverviewLoading ? <div className="space-y-4 p-6">{Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-12 w-full" />)}</div> : recentApplications.length === 0 ? <div className="p-10 text-center text-sm text-slate-500">Your review queue is clear.</div> : <div className="divide-y divide-slate-100">{recentApplications.map((application) => <div key={application.id} className="flex items-center justify-between gap-3 px-5 py-4 sm:px-6"><div className="min-w-0"><p className="truncate text-sm font-semibold">{getRecordName(application, 'Seller application')}</p><p className="mt-1 text-xs text-slate-500">Seller application · {formatDate(application.createdAt)}</p></div><Badge variant="outline" className={statusTone(getStatus(application))}>{getStatus(application)}</Badge></div>)}</div>}</CardContent>
           </Card>
         </section>
 
-        <section className={`${view === 'overview' && !dataLoading && !error ? '' : 'hidden'} grid gap-5 xl:grid-cols-2`}>
+        <section className={`${view === 'overview' && hasLoadedData ? '' : 'hidden'} grid gap-5 xl:grid-cols-2`}>
           <Card className="border-slate-200/80 bg-white shadow-[0_16px_35px_-28px_rgba(15,23,42,0.5)]">
-            <CardHeader className="flex-row items-center justify-between gap-3 border-b border-slate-100 px-5 py-5 sm:px-6"><div><CardTitle className="font-headline text-xl">Buyer profiles</CardTitle><p className="mt-1 text-sm text-slate-500">Registered marketplace accounts.</p></div><Button asChild variant="ghost" size="sm" className="shrink-0 text-emerald-700"><Link href="/super/app/dashboard?view=users">View all <ArrowUpRight className="ml-1 h-4 w-4" /></Link></Button></CardHeader>
+            <CardHeader className="flex-row items-center justify-between gap-3 border-b border-slate-100 px-5 py-5 sm:px-6"><div><CardTitle className="font-headline text-xl">Buyer profiles</CardTitle><p className="mt-1 text-sm text-slate-500">Registered marketplace accounts.</p></div><Button asChild variant="ghost" size="sm" className="shrink-0 text-amber-200"><Link href="/super/app/dashboard?view=users">View all <ArrowUpRight className="ml-1 h-4 w-4" /></Link></Button></CardHeader>
             <CardContent className="p-0">{recentUsers.length === 0 ? <div className="p-10 text-center text-sm text-slate-500">No user profiles found.</div> : <div className="divide-y divide-slate-100">{recentUsers.map((account) => <div key={account.id} className="flex items-center justify-between gap-3 px-5 py-4 sm:px-6"><div className="min-w-0"><p className="truncate text-sm font-semibold">{account.name || 'Unnamed user'}</p><p className="truncate text-xs text-slate-500">{account.email} · {account.role}</p></div><Button type="button" variant="ghost" size="icon" className="shrink-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700" aria-label={`Delete ${account.name || 'user'}`} disabled={deletingKey === `user:${account.id}`} onClick={() => handleDeleteUser(account.id, account.name || account.email)}><Trash2 className="h-4 w-4" /></Button></div>)}</div>}</CardContent>
           </Card>
 
