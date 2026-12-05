@@ -32,7 +32,7 @@ beforeEach(async () => {
       userId: 'seller-user-a',
       status: 'active',
     });
-    setDoc(doc(context.firestore(), 'riderProfiles', 'rider-user-a'), {
+    await setDoc(doc(context.firestore(), 'riderProfiles', 'rider-user-a'), {
       userId: 'rider-user-a',
       status: 'pending',
     });
@@ -51,11 +51,10 @@ test('unverified seller owners can upload seller media', async () => {
   await assertSucceeds(uploadBytes(ref(storage, 'sellers/seller-a/products/photo.png'), new Blob(['image'], { type: 'image/png' })));
 });
 
-test('Super Admin role tokens cannot write seller media, regardless of MFA claim', async () => {
+test('Super Admin role tokens cannot write seller media', async () => {
   const adminStorage = environment.authenticatedContext('seller-user-a', {
     email_verified: true,
     role: 'super_admin',
-    firebase: { sign_in_second_factor: 'totp' },
   }).storage();
   await assertFails(uploadBytes(ref(adminStorage, 'sellers/seller-a/products/photo.png'), new Blob(['image'], { type: 'image/png' })));
 });

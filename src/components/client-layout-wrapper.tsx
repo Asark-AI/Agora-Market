@@ -3,23 +3,26 @@
 
 import { useAuthStore } from '@/hooks/use-auth';
 import { usePageLoaderStore } from '@/hooks/use-page-loader';
-import { useEffect, Suspense } from 'react';
+import { useEffect, Suspense, useState } from 'react';
 import { PageLoader } from '@/components/page-loader';
 import { NavigationEvents } from '@/components/navigation-events';
 import { NetworkStatus } from '@/components/network-status';
 import { OfflineSync } from '@/components/offline-sync';
 import { MarketplacePresence } from '@/components/marketplace-presence';
+import { AppSplash } from '@/components/app-splash';
 import { Toaster } from '@/components/ui/toaster';
 import { usePathname, useRouter } from 'next/navigation';
 
 export function ClientLayoutWrapper({ children }: { children: React.ReactNode }) {
     const init = useAuthStore(state => state.init);
     const initialized = useAuthStore(state => state.initialized);
+    const startupError = useAuthStore(state => state.startupError);
     const { isLoading } = usePageLoaderStore();
     const authState = useAuthStore(state => state.user);
     const firebaseUser = useAuthStore(state => state.firebaseUser);
     const router = useRouter();
     const pathname = usePathname();
+    const [splashDismissed, setSplashDismissed] = useState(false);
 
     useEffect(() => {
         init();
@@ -59,12 +62,11 @@ export function ClientLayoutWrapper({ children }: { children: React.ReactNode })
         }
     }, []);
 
-    if (!initialized && !authState) {
-        return <>{children}</>;
-    }
-
     return (
         <>
+            {!splashDismissed && (
+                <AppSplash ready={initialized && !startupError} onDismiss={() => setSplashDismissed(true)} />
+            )}
             {isLoading && <PageLoader overlay />}
             <NetworkStatus />
             <OfflineSync />

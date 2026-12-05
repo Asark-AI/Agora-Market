@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import NextImage from 'next/image';
 import { BadgeCheck, Check, Heart, ShoppingCart, Star, Truck } from 'lucide-react';
 import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
+import type { CatalogCartProduct, Seller } from '@/lib/types';
 import type { StorefrontProduct } from '@/lib/storefront';
 import { buildProductSlug, getImageUrl } from '@/lib/storefront';
 import { animateProductToFloatingCart } from '@/lib/cart-fly-animation';
@@ -13,11 +14,24 @@ import { animateProductToFloatingCart } from '@/lib/cart-fly-animation';
 const priceFormatter = new Intl.NumberFormat('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const countFormatter = new Intl.NumberFormat('en-GH', { maximumFractionDigits: 0 });
 
-export function ProductCard({ product, dealMode = false, priority = false }: { product: StorefrontProduct; dealMode?: boolean; priority?: boolean }) {
-  const { addToCart } = useCart();
-  const { toggleWishlist, isFavorite } = useWishlist();
-  const favorite = isFavorite(product.id);
-  const [isWishlisted, setIsWishlisted] = useState(favorite);
+export type ProductCardProduct = (StorefrontProduct | CatalogCartProduct) & {
+  seller?: Pick<Seller, 'id' | 'name' | 'isVerifiedArtisan' | 'deliveryOptions'>;
+};
+
+export function ProductCard({
+  product,
+  dealMode = false,
+  priority = false,
+  onProductClick,
+}: {
+  product: ProductCardProduct;
+  dealMode?: boolean;
+  priority?: boolean;
+  onProductClick?: (product: ProductCardProduct) => void;
+}) {
+  const addToCart = useCart((state) => state.addToCart);
+  const toggleWishlist = useWishlist((state) => state.toggleWishlist);
+  const favorite = useWishlist((state) => state.items.some((item) => item.product.id === product.id));
   const [justAdded, setJustAdded] = useState(false);
 
   const hasDiscount = product.discountPrice != null && product.discountPrice < product.price;
@@ -39,22 +53,17 @@ export function ProductCard({ product, dealMode = false, priority = false }: { p
   const stockLabel = product.stock <= 0 ? 'Out of stock' : product.stock <= 5 ? `${product.stock} left` : null;
   const formatPrice = (amount: number) => `GH₵${priceFormatter.format(amount)}`;
 
-  useEffect(() => {
-    setIsWishlisted(favorite);
-  }, [favorite]);
-
   const handleWishlist = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();
     event.stopPropagation();
     toggleWishlist(product);
-    setIsWishlisted((current) => !current);
   };
 
   const handleAddToCart = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();
     event.stopPropagation();
     const sourceImage = event.currentTarget.closest('article')?.querySelector('img') ?? null;
-    addToCart(product as any);
+    addToCart(product);
     animateProductToFloatingCart(sourceImage);
     setJustAdded(true);
     window.setTimeout(() => setJustAdded(false), 700);
@@ -63,7 +72,7 @@ export function ProductCard({ product, dealMode = false, priority = false }: { p
   return (
     <article className="group relative flex min-w-0 h-full flex-col overflow-hidden rounded-[var(--radius)] border border-[#2a2f34] bg-[#171B1F]/95 shadow-[0_18px_52px_-36px_rgba(0,0,0,0.75)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#D4A72C]/40 hover:shadow-[0_24px_54px_-28px_rgba(212,167,44,0.35)] active:scale-[0.995]">
       <div className="relative aspect-square overflow-hidden rounded-t-[var(--radius)] bg-[#101316]">
-        <Link href={`/product/${buildProductSlug(product)}`} className="block h-full w-full" aria-label={`View ${product.name}`}>
+        <Link href={`/product/${buildProductSlug(product)}`} onClick={() => onProductClick?.(product)} className="block h-full w-full" aria-label={`View ${product.name}`}>
           <NextImage
             src={getImageUrl(product.images?.[0])}
             alt={product.name}
@@ -85,17 +94,17 @@ export function ProductCard({ product, dealMode = false, priority = false }: { p
 
         <button
           type="button"
-          aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
-          aria-pressed={isWishlisted}
+          aria-label={favorite ? 'Remove from wishlist' : 'Add to wishlist'}
+          aria-pressed={favorite}
           onClick={handleWishlist}
-          className={`absolute right-2 top-2 z-10 inline-flex size-9 items-center justify-center rounded-full border border-[#2a2f34] bg-[#101316]/90 shadow-sm transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A72C]/50 ${isWishlisted ? 'text-[#F0C75E]' : 'text-[#B7BCC3] hover:text-[#F0C75E]'}`}
+          className={`absolute right-2 top-2 z-10 inline-flex size-9 items-center justify-center rounded-full border border-[#2a2f34] bg-[#101316]/90 shadow-sm transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A72C]/50 ${favorite ? 'text-[#F0C75E]' : 'text-[#B7BCC3] hover:text-[#F0C75E]'}`}
         >
-          <Heart className={`h-3.5 w-3.5 ${isWishlisted ? 'fill-current' : ''}`} />
+          <Heart className={`h-3.5 w-3.5 ${favorite ? 'fill-current' : ''}`} />
         </button>
       </div>
 
       <div className="flex flex-1 flex-col p-2.5">
-        <Link href={`/product/${buildProductSlug(product)}`} className="block min-w-0">
+        <Link href={`/product/${buildProductSlug(product)}`} onClick={() => onProductClick?.(product)} className="block min-w-0">
           <h3 className="line-clamp-2 min-h-9 text-[13px] font-semibold leading-[18px] text-[#F3F6F9]">{product.name}</h3>
         </Link>
         <div className="mt-1 flex h-4 min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap text-[10px] text-[#B7BCC3]">

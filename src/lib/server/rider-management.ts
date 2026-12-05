@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { DecodedIdToken } from 'firebase-admin/auth';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+import { hasCompletedMarketplaceOtp } from '@/lib/server/admin-auth';
 import { trustedAppOrigin } from '@/lib/server/trusted-app-origin';
 import { RIDER_DOCUMENT_CONTENT_TYPES, RIDER_DOCUMENT_MAX_BYTES, type RiderDocumentContentType, validateRiderDocumentBytes } from '@/lib/rider-application';
 
@@ -53,6 +54,9 @@ export async function requireRiderIdentity(request: Request): Promise<DecodedIdT
   }
   if (identity.role === 'super_admin' || identity.superAdmin === true) {
     throw new RiderRequestError('Super Admin accounts cannot access Rider Center.', 403);
+  }
+  if (!hasCompletedMarketplaceOtp(identity)) {
+    throw new RiderRequestError('Complete Agora email verification before accessing rider features.', 403);
   }
   if (identity.email_verified !== true) throw new RiderRequestError('Verify your email before accessing rider features.', 403);
   return identity;

@@ -18,9 +18,15 @@ import {
   deleteDoc,
   increment,
   arrayUnion,
+  documentId,
+  limit,
+  orderBy,
+  startAfter,
   type DocumentReference,
   type Firestore,
+  type QueryDocumentSnapshot,
   runTransaction,
+  writeBatch,
 } from 'firebase/firestore';
 import { orderContainsProduct } from '@/lib/order-purchase';
 import {
@@ -28,12 +34,12 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
-  sendEmailVerification,
   type User as FirebaseUser,
+  type IdTokenResult,
   GoogleAuthProvider,
   signInWithPopup,
 } from 'firebase/auth';
-import { getStorage, ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
+import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage';
 import type {
   Seller,
   User,
@@ -52,9 +58,23 @@ import type {
   PayoutMethod,
   ProductMedia,
 } from '@/lib/types';
-import { db, auth, storage } from '@/lib/firebase';
+import { app, db, auth, storage, initializeFirebase } from '@/lib/firebase';
+import { categories } from '@/lib/data';
+import { buildProductSearchPrefixes, productCategorySearchText } from '@/lib/product-search';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError, isNetworkError } from '@/firebase/errors';
+import {
+  advanceStartup,
+  failStartup,
+  INITIAL_STARTUP_PROGRESS,
+  type StartupStage,
+} from '@/lib/app-startup';
+import {
+  FirebaseStartupError,
+  logFirebaseStartupDiagnostic,
+  toFirebaseStartupFailure,
+  type FirebaseStartupErrorCode,
+} from '@/lib/firebase-startup-error';
 
 export interface AuthState extends PublicAuthState {
   unsubscribeListeners: Unsubscribe[];
@@ -64,21 +84,91 @@ export interface AuthState extends PublicAuthState {
   clearAllData: () => void;
   init: () => void;
   authListenerStarted: boolean;
-  refreshAuthProfile: (firebaseUser?: FirebaseUser | null) => Promise<void>;
+  authUnsubscribe: Unsubscribe | null;
+  startupAttempt: number;
+  startupProgress: number;
+  startupStage: StartupStage;
+  startupError: string | null;
+  startupErrorCode: FirebaseStartupErrorCode | null;
+  refreshAuthProfile: (
+    firebaseUser?: FirebaseUser | null,
+    options?: { startup?: boolean; startupAttempt?: number },
+  ) => Promise<void>;
   initDashboardListeners: () => void;
   addCustomer: (customerData: { name: string, email: string, phone: string }) => Promise<Customer>;
 }
 
 const UPLOAD_IDLE_TIMEOUT_MS = 120_000;
+const STARTUP_TIMEOUT_MS = 30_000;
+const SEARCH_INDEX_PAGE_SIZE = 300;
 const isSuperAdminClaims = (claims: Record<string, unknown>) => (
   claims.role === 'super_admin' || claims.superAdmin === true
 );
+
+async function refreshSellerProductSearchIndex(firestore: Firestore, sellerId: string, sellerName: string) {
+  const productCollection = collection(firestore, 'sellers', sellerId, 'products');
+  let cursor: QueryDocumentSnapshot | null = null;
+
+  while (true) {
+    let productQuery = query(productCollection, orderBy(documentId()), limit(SEARCH_INDEX_PAGE_SIZE));
+    if (cursor) {
+      productQuery = query(productCollection, orderBy(documentId()), startAfter(cursor), limit(SEARCH_INDEX_PAGE_SIZE));
+    }
+    const snapshot = await getDocs(productQuery);
+    if (snapshot.empty) return;
+
+    const batch = writeBatch(firestore);
+    snapshot.docs.forEach((productDocument) => {
+      const product = productDocument.data();
+      batch.update(productDocument.ref, {
+        searchPrefixes: buildProductSearchPrefixes(
+          product,
+          sellerName,
+          productCategorySearchText(product.categoryId, categories),
+        ),
+      });
+    });
+    await batch.commit();
+    cursor = snapshot.docs[snapshot.docs.length - 1];
+    if (snapshot.size < SEARCH_INDEX_PAGE_SIZE) return;
+  }
+}
 
 export class EmailVerificationRequiredError extends Error {
   constructor(readonly email: string) {
     super('Verify your email address to finish signing in.');
     this.name = 'EmailVerificationRequiredError';
   }
+}
+
+function hasGoogleProvider(tokenResult: IdTokenResult) {
+  if (tokenResult.signInProvider === 'google.com') return true;
+  const firebaseClaim = tokenResult.claims.firebase;
+  if (!firebaseClaim || typeof firebaseClaim !== 'object' || !('identities' in firebaseClaim)) return false;
+  const identities = firebaseClaim.identities;
+  return Boolean(
+    identities
+    && typeof identities === 'object'
+    && Object.prototype.hasOwnProperty.call(identities, 'google.com'),
+  );
+}
+
+async function prepareGoogleEmailOtp(user: FirebaseUser) {
+  const response = await fetch('/api/auth/email-otp/google', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${await user.getIdToken()}` },
+    cache: 'no-store',
+  });
+  const preparation = await response.json().catch(() => null) as {
+    error?: string;
+    requiresOtp?: boolean;
+  } | null;
+  if (!response.ok && preparation?.requiresOtp !== true) {
+    throw new Error(preparation?.error || 'Agora could not verify this Google sign-in. Please try again.');
+  }
+  await user.reload();
+  await user.getIdToken(true);
+  return preparation?.requiresOtp === true;
 }
 
 const uploadFile = async (file: File, path: string): Promise<string> => {
@@ -242,6 +332,20 @@ const clearServerSession = async () => {
   await fetch('/api/auth/session', { method: 'DELETE' });
 };
 
+const invalidatePublicStorefrontCache = async (sellerId: string) => {
+  try {
+    const response = await fetch('/api/storefront/revalidate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ sellerId }),
+    });
+    if (!response.ok) console.warn('Public storefront cache invalidation was not accepted.');
+  } catch (error) {
+    console.warn('Public storefront cache invalidation could not reach the server:', error);
+  }
+};
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   seller: null,
   user: null,
@@ -258,6 +362,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   loading: true,
   initialized: false,
   authListenerStarted: false,
+  authUnsubscribe: null,
+  startupAttempt: 0,
+  ...INITIAL_STARTUP_PROGRESS,
   dashboardListenersInitialized: false,
   unsubscribeListeners: [],
 
@@ -291,39 +398,111 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   init: () => {
     if (get().initialized || get().authListenerStarted) return;
 
-    set({ authListenerStarted: true });
+    get().authUnsubscribe?.();
+    const startupAttempt = get().startupAttempt + 1;
+    set({
+      startupAttempt,
+      authListenerStarted: true,
+      loading: true,
+      ...INITIAL_STARTUP_PROGRESS,
+      startupStage: 'connecting',
+    });
 
-    if (!auth || !db) {
+    let unsubscribe: Unsubscribe | null = null;
+    let startupTimeout: ReturnType<typeof setTimeout> | null = null;
+    const clearStartupTimeout = () => {
+      if (startupTimeout !== null) clearTimeout(startupTimeout);
+      startupTimeout = null;
+    };
+    const isCurrentAttempt = () => (
+      get().startupAttempt === startupAttempt && get().startupErrorCode === null
+    );
+    const failAttempt = (
+      error: unknown,
+      stage: string,
+      fallbackCode: FirebaseStartupErrorCode = 'initialization',
+    ) => {
+      if (!isCurrentAttempt()) return;
+      clearStartupTimeout();
+      unsubscribe?.();
+      logFirebaseStartupDiagnostic(error, stage);
       set({
-        user: null,
-        firebaseUser: null,
-        seller: null,
+        ...failStartup(get(), toFirebaseStartupFailure(error, fallbackCode)),
+        authListenerStarted: false,
+        authUnsubscribe: null,
+        initialized: false,
         loading: false,
-        initialized: true,
-        dashboardListenersInitialized: false,
       });
+    };
+
+    try {
+      initializeFirebase();
+    } catch (error) {
+      failAttempt(error, 'initialization');
       return;
     }
 
+    if (!app || !auth || !db) {
+      failAttempt(
+        new FirebaseStartupError('initialization', 'A required Firebase service was not initialized.'),
+        'service availability',
+      );
+      return;
+    }
+
+    set(advanceStartup(get(), 'firebase-ready'));
+    startupTimeout = setTimeout(() => {
+      failAttempt(
+        new FirebaseStartupError('timeout', 'Firebase startup did not complete before the startup deadline.'),
+        'startup timeout',
+      );
+    }, STARTUP_TIMEOUT_MS);
+
     try {
-      const authUnsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-        await get().refreshAuthProfile(firebaseUser as FirebaseUser | null);
-      });
-      void authUnsubscribe;
+      unsubscribe = onAuthStateChanged(
+        auth,
+        async (firebaseUser) => {
+          if (!isCurrentAttempt()) return;
+          const startup = !get().initialized;
+          if (startup) {
+            set(advanceStartup(get(), 'auth-state-restored'));
+          }
+
+          try {
+            await get().refreshAuthProfile(firebaseUser, { startup, startupAttempt });
+            if (startup && isCurrentAttempt()) {
+              clearStartupTimeout();
+              set({
+                ...advanceStartup(get(), 'complete'),
+                initialized: true,
+                loading: false,
+              });
+            }
+          } catch (error) {
+            if (startup) failAttempt(error, 'session restoration', 'auth-initialization');
+          }
+        },
+        (error) => {
+          if (!get().initialized) failAttempt(error, 'authentication listener', 'auth-initialization');
+        },
+      );
+      set({ authUnsubscribe: unsubscribe });
+      set(advanceStartup(get(), 'auth-listener-ready'));
     } catch (error) {
-      console.warn('Firebase auth initialization failed:', error);
-      set({
-        authListenerStarted: false,
-        user: null,
-        firebaseUser: null,
-        seller: null,
-        loading: false,
-        initialized: true,
-      });
+      failAttempt(error, 'authentication initialization', 'auth-initialization');
     }
   },
 
-  refreshAuthProfile: async (firebaseUserOverride?: FirebaseUser | null) => {
+  refreshAuthProfile: async (
+    firebaseUserOverride?: FirebaseUser | null,
+    options?: { startup?: boolean; startupAttempt?: number },
+  ) => {
+    const startup = options?.startup ?? false;
+    const isCurrentStartup = () => (
+      !startup
+      || (options?.startupAttempt === get().startupAttempt && get().startupErrorCode === null)
+    );
+    if (!isCurrentStartup()) return;
     const authUser = firebaseUserOverride ?? auth?.currentUser ?? null;
 
     const previousFirebaseUser = get().firebaseUser;
@@ -342,23 +521,43 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         firebaseUser: null,
         seller: null,
         loading: false,
-        initialized: true,
+        ...(startup ? {} : { initialized: true }),
       });
       return;
     }
 
     try {
       if (!db) {
+        if (startup) throw new Error('Firestore is not initialized.');
         set({ user: null, seller: null, loading: false, initialized: true });
         return;
       }
 
       const tokenResult = await authUser.getIdTokenResult();
+      if (!isCurrentStartup()) return;
+      if (startup) set(advanceStartup(get(), 'token-restored'));
       const isSuperAdmin = isSuperAdminClaims(tokenResult.claims);
       if (isSuperAdmin) get().clearListeners();
+      const emailOtpPending = tokenResult.claims.agora_email_otp_required === true
+        && tokenResult.claims.agora_email_otp_verified !== true;
+      const googleAccountAwaitingServerApproval = hasGoogleProvider(tokenResult)
+        && tokenResult.claims.agora_email_otp_required !== false
+        && tokenResult.claims.agora_email_otp_verified !== true;
+      if (!isSuperAdmin && (emailOtpPending || googleAccountAwaitingServerApproval)) {
+        set({
+          firebaseUser: authUser,
+          user: createFallbackUser(authUser),
+          seller: null,
+          loading: false,
+          initialized: true,
+        });
+        return;
+      }
 
       const userRef = doc(ensureFirestore(), 'users', authUser.uid);
       const userDoc = await getDoc(userRef);
+      if (!isCurrentStartup()) return;
+      if (startup) set(advanceStartup(get(), 'profile-loaded'));
 
       let userData: User;
       if (isSuperAdmin) {
@@ -389,7 +588,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
 
       if (userDoc.exists()) {
-        userData = { ...(userDoc.data() as User), id: userDoc.id };
+        userData = {
+          ...(userDoc.data() as User),
+          id: userDoc.id,
+          emailVerified: authUser.emailVerified,
+        };
       } else {
         userData = {
           id: authUser.uid,
@@ -400,12 +603,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           roles: { buyer: true, seller: false, rider: false, admin: false },
           accountStatus: 'active',
         };
-        if (authUser.emailVerified) await setDoc(userRef, userData);
+        if (authUser.emailVerified) {
+          await setDoc(userRef, userData);
+          if (!isCurrentStartup()) return;
+        }
       }
       set({ user: userData });
 
       const sellerQuery = query(collection(ensureFirestore(), 'sellers'), where('userId', '==', authUser.uid));
       const sellerSnapshot = await getDocs(sellerQuery);
+      if (!isCurrentStartup()) return;
 
       if (!sellerSnapshot.empty) {
         const sellerDoc = sellerSnapshot.docs[0];
@@ -414,6 +621,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       } else {
         const fallbackSellerRef = doc(ensureFirestore(), 'sellers', authUser.uid);
         const fallbackSellerDoc = await getDoc(fallbackSellerRef);
+        if (!isCurrentStartup()) return;
         if (fallbackSellerDoc.exists()) {
           const sellerData = { id: fallbackSellerDoc.id, ...fallbackSellerDoc.data() } as Seller;
           set({ seller: sellerData });
@@ -421,8 +629,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           set({ seller: null });
         }
       }
+      if (startup) set(advanceStartup(get(), 'seller-resolved'));
     } catch (error) {
       console.warn('Firebase auth state handling failed:', error);
+      if (startup) throw error;
       const fallbackUser = createFallbackUser(authUser);
       set({
         firebaseUser: authUser,
@@ -432,7 +642,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         initialized: true,
       });
     } finally {
-      set({ loading: false, initialized: true });
+      if (isCurrentStartup()) {
+        set({ loading: false, ...(startup ? {} : { initialized: true }) });
+      }
     }
   },
 
@@ -516,8 +728,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (user.emailVerified) await setDoc(doc(ensureFirestore(), 'users', user.uid), newUser);
     await get().refreshAuthProfile(user);
     let verificationEmailSent = false;
-    let verificationMethod: 'code' | 'link' | null = null;
-    let useFirebaseLinkFallback = false;
+    let verificationMethod: 'code' | null = null;
+    let verificationError: string | undefined;
     try {
       const idToken = await user.getIdToken();
       const response = await fetch('/api/auth/email-otp/send', {
@@ -527,28 +739,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       if (response.ok) {
         verificationEmailSent = true;
         verificationMethod = 'code';
-      } else if (response.status === 502 || response.status === 503) {
-        useFirebaseLinkFallback = true;
-        console.warn('Agora email code delivery is unavailable; trying Firebase verification email.');
       } else {
+        const result = await response.json().catch(() => null) as { error?: string } | null;
+        verificationError = result?.error || 'Agora could not send your verification code. Request another code from the verification screen.';
         console.warn('Agora email verification code could not be sent.', { status: response.status });
       }
     } catch (emailError) {
-      useFirebaseLinkFallback = true;
+      verificationError = 'Agora could not reach the email verification service. Check your connection and request another code.';
       console.warn('Agora email verification request failed.', emailError instanceof Error ? emailError.name : 'Unknown error');
     }
-
-    if (useFirebaseLinkFallback) {
-      try {
-        await sendEmailVerification(user);
-        verificationEmailSent = true;
-        verificationMethod = 'link';
-      } catch (verificationError) {
-        console.warn('Firebase verification link could not be sent.', (verificationError as { code?: string })?.code || 'Unknown error');
-      }
+    try {
+      await user.getIdToken(true);
+    } catch (refreshError) {
+      console.warn('Agora could not refresh the account verification state.', refreshError instanceof Error ? refreshError.name : 'Unknown error');
     }
 
-    return { user, verificationEmailSent, verificationMethod };
+    return { user, verificationEmailSent, verificationMethod, verificationError };
   },
 
   logIn: async (email, password) => {
@@ -568,11 +774,28 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         await clearServerSession();
         throw new Error('Super Admin accounts must use the separate /admin/sign-in page.');
       }
+      if (hasGoogleProvider(tokenResult)) {
+        const requiresOtp = await prepareGoogleEmailOtp(refreshedUser);
+        if (requiresOtp) {
+          set({
+            firebaseUser: refreshedUser,
+            user: createFallbackUser(refreshedUser),
+            seller: null,
+            loading: false,
+            initialized: true,
+          });
+          await clearServerSession();
+          throw new EmailVerificationRequiredError(refreshedUser.email || email);
+        }
+      }
+
+      const refreshedTokenResult = await refreshedUser.getIdTokenResult();
       const fallbackUser = createFallbackUser(refreshedUser);
       set({ firebaseUser: refreshedUser, user: fallbackUser, loading: false, initialized: true });
       await get().refreshAuthProfile(refreshedUser);
-      const seller = get().seller;
-      if (!refreshedUser.emailVerified && !seller) {
+      const emailOtpPending = refreshedTokenResult.claims.agora_email_otp_required === true
+        && refreshedTokenResult.claims.agora_email_otp_verified !== true;
+      if (!refreshedUser.emailVerified || emailOtpPending) {
         await clearServerSession();
         throw new EmailVerificationRequiredError(refreshedUser.email || email);
       }
@@ -636,34 +859,35 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       await clearServerSession();
       throw new Error('Super Admin accounts must use the separate /admin/sign-in page.');
     }
-    await get().refreshAuthProfile(user);
-    const seller = get().seller;
-    if (!user.emailVerified && !seller) {
+
+    const requiresOtp = await prepareGoogleEmailOtp(user);
+    if (requiresOtp) {
+      set({
+        firebaseUser: user,
+        user: createFallbackUser(user),
+        seller: null,
+        loading: false,
+        initialized: true,
+      });
       await clearServerSession();
       throw new EmailVerificationRequiredError(user.email || '');
     }
-    const fallbackUser = createFallbackUser(user);
-    set({ firebaseUser: user, user: fallbackUser, loading: false, initialized: true });
-    await syncServerSession(user);
 
-    const userRef = doc(ensureFirestore(), 'users', user.uid);
-    const userDoc = await getDoc(userRef);
-
-    if (!userDoc.exists() && user.emailVerified) {
-      const newUser: User = {
-        id: user.uid,
-        name: user.displayName || 'New User',
-        email: user.email!,
-        role: 'Owner',
-        firstName: user.displayName?.split(/\s+/)[0] || 'New',
-        lastName: user.displayName?.split(/\s+/).slice(1).join(' ') || 'User',
-        emailVerified: user.emailVerified,
-        roles: { buyer: true, seller: false, rider: false, admin: false },
-        accountStatus: 'active',
-      };
-      await setDoc(doc(ensureFirestore(), 'users', user.uid), newUser);
-      set({ user: newUser, firebaseUser: user });
+    const refreshedClaims = await user.getIdTokenResult();
+    if (
+      refreshedClaims.claims.agora_email_otp_required === true
+      && refreshedClaims.claims.agora_email_otp_verified !== true
+    ) {
+      await clearServerSession();
+      throw new EmailVerificationRequiredError(user.email || '');
     }
+
+    await get().refreshAuthProfile(user);
+    if (!user.emailVerified) {
+      await clearServerSession();
+      throw new EmailVerificationRequiredError(user.email || '');
+    }
+    await syncServerSession(user);
     return user;
   },
 
@@ -685,34 +909,86 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   addSeller: async (sellerData, logoFile) => {
     const user = get().user;
     if (!user) throw new Error('User not authenticated');
+    const currentAuthUser = auth?.currentUser;
+    if (!currentAuthUser) throw new Error('Please sign in again to continue.');
+    await currentAuthUser.reload();
     const authUser = auth?.currentUser;
     if (!authUser) throw new Error('Please sign in again to continue.');
-    const tokenResult = await authUser.getIdTokenResult();
+    const tokenResult = await authUser.getIdTokenResult(true);
     if (isSuperAdminClaims(tokenResult.claims)) {
       throw new Error('Super Admin accounts cannot create seller profiles.');
     }
-    if (!authUser.emailVerified) throw new Error('Verify your email before creating a seller profile.');
-    const finalSellerData: Omit<Seller, 'id'> = { ...sellerData };
-
-    if (logoFile) {
-        finalSellerData.logoUrl = await uploadFile(logoFile, `sellers/${user.id}/logo-${Date.now()}`);
+    if (!authUser.emailVerified || tokenResult.claims.email_verified !== true) {
+      throw new EmailVerificationRequiredError(authUser.email || '');
     }
-    
+    if (sellerData.subscriptionPlan !== 'basic') {
+      throw new Error('New seller profiles must start on the Basic plan.');
+    }
+    const finalSellerData: Omit<Seller, 'id'> = {
+      ...sellerData,
+      userId: authUser.uid,
+      email: authUser.email || sellerData.email,
+    };
+
     if (!db) {
         throw new Error('Firestore is unavailable.');
     }
 
-    const docRef = await addDoc(collection(ensureFirestore(), 'sellers'), finalSellerData);
-    await addDoc(collection(ensureFirestore(), 'sellerApplications'), {
-      userId: user.id,
-      sellerId: docRef.id,
-      storeName: finalSellerData.name,
-      businessType: finalSellerData.businessType,
-      status: 'pending',
-      submittedAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    const newSeller = { id: docRef.id, ...finalSellerData };
+    const firestore = ensureFirestore();
+    const sellerRef = doc(collection(firestore, 'sellers'));
+    let sellerDocumentCreated = false;
+    let logoPath: string | null = null;
+    let logoUrl: string | undefined;
+
+    try {
+      await setDoc(sellerRef, finalSellerData);
+      sellerDocumentCreated = true;
+
+      if (logoFile) {
+        logoPath = `sellers/${sellerRef.id}/logo-${Date.now()}`;
+        logoUrl = await uploadFile(logoFile, logoPath);
+      }
+
+      const applicationRef = doc(collection(firestore, 'sellerApplications'));
+      const batch = writeBatch(firestore);
+      if (logoUrl) batch.update(sellerRef, { logoUrl });
+      batch.set(applicationRef, {
+        userId: authUser.uid,
+        sellerId: sellerRef.id,
+        storeName: finalSellerData.name,
+        businessType: finalSellerData.businessType,
+        status: 'pending',
+        submittedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+    } catch (error) {
+      const cleanupErrors: unknown[] = [];
+      if (logoPath && logoUrl && storage) {
+        try {
+          await deleteObject(ref(storage, logoPath));
+        } catch (cleanupError) {
+          cleanupErrors.push(cleanupError);
+        }
+      }
+      if (sellerDocumentCreated) {
+        try {
+          await deleteDoc(sellerRef);
+        } catch (cleanupError) {
+          cleanupErrors.push(cleanupError);
+        }
+      }
+      if (cleanupErrors.length > 0) {
+        throw new AggregateError(
+          [error, ...cleanupErrors],
+          'Store creation failed and the incomplete profile could not be fully removed.',
+        );
+      }
+      throw error;
+    }
+
+    if (logoUrl) finalSellerData.logoUrl = logoUrl;
+    const newSeller = { id: sellerRef.id, ...finalSellerData };
     set({ seller: newSeller as Seller });
     await get().refreshAuthProfile(auth?.currentUser ?? null);
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -736,6 +1012,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       console.log('addProduct: writing product to Firestore');
       const docRef = await addDoc(collection(firestore, 'sellers', seller.id, 'products'), {
         ...productData,
+        searchPrefixes: buildProductSearchPrefixes(
+          productData,
+          seller.name,
+          productCategorySearchText(productData.categoryId, categories),
+        ),
         description: productData.description || productData.name || 'Product description pending',
         images: imageUrls,
         videos: videoUrls,
@@ -749,6 +1030,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         clickHistory: [],
       });
       console.log('addProduct: product created', docRef.id);
+      await invalidatePublicStorefrontCache(seller.id);
       return { id: docRef.id };
     } catch (serverError: any) {
       if (isNetworkError(serverError)) errorEmitter.emit('network-error', serverError as Error);
@@ -762,7 +1044,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (!seller) throw new Error("Seller not authenticated.");
     const firestore = ensureFirestore();
     const productRef = doc(firestore, 'sellers', seller.id, 'products', productId);
-    await updateDoc(productRef, updates);
+    const snapshot = await getDoc(productRef);
+    if (!snapshot.exists()) throw new Error('Product no longer exists.');
+    const nextProduct = { ...snapshot.data(), ...updates };
+    const searchPrefixes = buildProductSearchPrefixes(
+      nextProduct,
+      seller.name,
+      productCategorySearchText(nextProduct.categoryId, categories),
+    );
+    await updateDoc(productRef, { ...updates, searchPrefixes });
+    await invalidatePublicStorefrontCache(seller.id);
   },
 
   updateSeller: async (sellerId, updates) => {
@@ -782,6 +1073,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         errorEmitter.emit('permission-error', permissionError);
         throw serverError;
     }
+    if (typeof updates.name === 'string') {
+      await refreshSellerProductSearchIndex(firestore, sellerId, updates.name);
+    }
+    await invalidatePublicStorefrontCache(sellerId);
   },
 
   updateSellerProfile: async (sellerId, updates, logoFile) => {
@@ -791,7 +1086,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const finalUpdates: Partial<Seller> = { ...updates };
 
     if (logoFile) {
-        finalUpdates.logoUrl = await uploadFile(logoFile, `sellers/${user.id}/logo-${Date.now()}`);
+        finalUpdates.logoUrl = await uploadFile(logoFile, `sellers/${sellerId}/logo-${Date.now()}`);
     }
 
     const sellerRef = doc(ensureFirestore(), 'sellers', sellerId);
@@ -800,15 +1095,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         seller: state.seller ? { ...state.seller, ...finalUpdates } : null
     }));
 
-    updateDoc(sellerRef, finalUpdates)
-        .catch((serverError: Error) => {
-            const permissionError = new FirestorePermissionError({
-                path: sellerRef.path,
-                operation: 'update',
-                requestResourceData: finalUpdates
-            }, serverError);
-            errorEmitter.emit('permission-error', permissionError);
-        });
+    try {
+      await updateDoc(sellerRef, finalUpdates);
+    } catch (serverError) {
+      const permissionError = new FirestorePermissionError({
+        path: sellerRef.path,
+        operation: 'update',
+        requestResourceData: finalUpdates
+      }, serverError as Error);
+      errorEmitter.emit('permission-error', permissionError);
+      throw serverError;
+    }
+    if (typeof finalUpdates.name === 'string') {
+      await refreshSellerProductSearchIndex(ensureFirestore(), sellerId, finalUpdates.name);
+    }
+    await invalidatePublicStorefrontCache(sellerId);
   },
 
   addSupplier: async (supplierData) => {
@@ -984,6 +1285,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return true;
     });
 
+    if (added) await invalidatePublicStorefrontCache(sellerId);
     return added;
   },
 

@@ -1,37 +1,22 @@
-import { getActiveProducts, getCategoryOptions } from '@/lib/storefront';
+import { getCategoryOptions } from '@/lib/storefront';
+import { getCachedActiveProducts } from '@/lib/server/storefront-cache';
 import { PublicShell } from '@/components/public-shell';
 import { ProductCard } from '@/components/product-card';
 import { ExploreDiscovery, type ExploreShortcut } from '@/components/explore-discovery';
 import { SearchModes } from '@/components/search-modes';
+import { MarketplaceSearchResults } from '@/components/marketplace-search-results';
 import { getPublicSolutionDefinitions } from '@/lib/server/solutions';
+import { broadProductCategories } from '@/lib/product-search';
 import { ArrowRight, Search } from 'lucide-react';
 import Link from 'next/link';
 
 export const dynamic = 'force-dynamic';
 
-const broadCategories = [
-  { id: 'electronics', label: 'Electronics', match: ['electronics'] },
-  { id: 'mobile', label: 'Phones & Tablets', match: ['mobile phones & tablets'] },
-  { id: 'fashion', label: 'Fashion', match: ['fashion'] },
-  { id: 'home', label: 'Home & Living', match: ['home'] },
-  { id: 'beauty', label: 'Beauty', match: ['beauty'] },
-  { id: 'automotive', label: 'Automotive', match: ['vehicles'] },
-  { id: 'groceries', label: 'Groceries', match: ['groceries'] },
-  { id: 'tools', label: 'Tools & Hardware', match: ['tools', 'hardware'] },
-  { id: 'sports', label: 'Sports', match: ['sports'] },
-  { id: 'kids', label: 'Kids', match: ['kids'] },
-];
-
-function belongsToBroadCategory(categoryId: string, broadCategory: typeof broadCategories[number], categories: ReturnType<typeof getCategoryOptions>) {
-  const category = categories.find((option) => option.id === categoryId);
-  const parent = category?.parent?.toLowerCase() || '';
-  return broadCategory.match.some((term) => parent.includes(term));
-}
-
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string; category?: string; sort?: string }> }) {
   const resolvedSearchParams = await searchParams;
+  const searchQuery = resolvedSearchParams.q?.trim() || '';
   const [loadedProducts, solutions] = await Promise.all([
-    getActiveProducts().catch((error: unknown) => {
+    searchQuery ? Promise.resolve([]) : getCachedActiveProducts().catch((error: unknown) => {
       console.error('Unable to load Explore products:', error);
       return [];
     }),
@@ -55,9 +40,12 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     return isValid;
   });
   const categories = getCategoryOptions();
-  const query = resolvedSearchParams.q?.trim().toLowerCase() || '';
-  const selectedCategory = broadCategories.find((category) => category.id === resolvedSearchParams.category);
+  const query = searchQuery.toLowerCase();
+  const selectedCategory = broadProductCategories.find((category) => category.id === resolvedSearchParams.category);
+  const selectedCategoryId = selectedCategory?.id
+    || (categories.some((category) => category.id === resolvedSearchParams.category && category.type === 'product') ? resolvedSearchParams.category || '' : '');
   const sort = resolvedSearchParams.sort || '';
+  const searchSort = ['relevance', 'new', 'price-low', 'price-high', 'rating'].includes(sort) ? sort : 'relevance';
   const currentPrice = (product: (typeof products)[number]) => product.discountPrice != null && product.discountPrice < product.price ? product.discountPrice : product.price;
 
   const filteredProducts = products.filter((product) => {
@@ -66,7 +54,13 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       product.sellerName?.toLowerCase().includes(query) ||
       product.description?.toString().toLowerCase().includes(query)
     );
-    const matchesCategory = !selectedCategory || belongsToBroadCategory(product.categoryId, selectedCategory, categories);
+    const category = categories.find((option) => option.id === product.categoryId);
+    const parent = category?.parent?.toLowerCase() || '';
+    const matchesCategory = !selectedCategoryId || (
+      selectedCategory
+        ? selectedCategory.match.some((term) => parent.includes(term))
+        : product.categoryId === selectedCategoryId
+    );
     return matchesQuery && matchesCategory;
   });
   const resultProducts = filteredProducts.slice().sort((left, right) => {
@@ -81,11 +75,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const newProducts = products.slice().sort((left, right) => String(right.createdAt || '').localeCompare(String(left.createdAt || ''))).slice(0, 8);
   const bestProducts = sortedProducts.slice(0, 8);
   const recommendations = products.filter((product) => !dealProducts.some((deal) => deal.id === product.id)).slice(0, 8);
-  const isResultsView = Boolean(query || selectedCategory);
+  const isResultsView = Boolean(query || selectedCategoryId);
   const resultHref = (nextSort: string) => {
     const params = new URLSearchParams();
     if (query) params.set('q', query);
-    if (selectedCategory) params.set('category', selectedCategory.id);
+    if (selectedCategoryId) params.set('category', selectedCategoryId);
     if (nextSort) params.set('sort', nextSort);
     return `/search?${params.toString()}`;
   };
@@ -115,15 +109,21 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         normalContent={
       <>
         <nav className="-mx-3 mt-3 flex gap-1 overflow-x-auto px-3 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Browse product categories">
-          <Link href={`/search${query ? `?q=${encodeURIComponent(query)}` : ''}`} aria-current={!selectedCategory ? 'page' : undefined} className={`shrink-0 rounded-full px-3 py-2 text-xs font-semibold ${!selectedCategory ? 'bg-[#292D31] text-primary' : 'text-[#B7BCC3] hover:bg-[#171B1F] hover:text-white'}`}>All</Link>
-          {broadCategories.map((category) => (
+          <Link href={`/search${query ? `?q=${encodeURIComponent(query)}` : ''}`} aria-current={!selectedCategoryId ? 'page' : undefined} className={`shrink-0 rounded-full px-3 py-2 text-xs font-semibold ${!selectedCategoryId ? 'bg-[#292D31] text-primary' : 'text-[#B7BCC3] hover:bg-[#171B1F] hover:text-white'}`}>All</Link>
+          {broadProductCategories.map((category) => (
             <Link key={category.id} href={`/search?${new URLSearchParams({ ...(query ? { q: query } : {}), category: category.id })}`} aria-current={selectedCategory?.id === category.id ? 'page' : undefined} className={`shrink-0 rounded-full px-3 py-2 text-xs font-semibold ${selectedCategory?.id === category.id ? 'bg-[#292D31] text-primary' : 'text-[#B7BCC3] hover:bg-[#171B1F] hover:text-white'}`}>
               {category.label}
             </Link>
           ))}
         </nav>
 
-        {isResultsView ? (
+        {query ? (
+          <MarketplaceSearchResults
+            query={searchQuery}
+            categoryId={selectedCategoryId}
+            sort={searchSort}
+          />
+        ) : isResultsView ? (
           <section className="mt-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold">{resultProducts.length} {resultProducts.length === 1 ? 'product' : 'products'}</p><Link href="/search" className="text-xs font-medium text-primary hover:underline">Clear</Link></div>
             <nav className="mb-3 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Sort search results">

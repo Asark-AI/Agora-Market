@@ -8,7 +8,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 
-import { useAuth } from '@/hooks/use-auth';
+import { EmailVerificationRequiredError, useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 
 import { Button } from '@/components/ui/button';
@@ -102,16 +102,15 @@ export default function SignUpPage() {
     try {
       const result = await signUp(data.email, data.password, data.fullName);
       toast(result.verificationEmailSent
-        ? { title: 'Account created', description: result.verificationMethod === 'link' ? 'Check your inbox for a Firebase verification link.' : 'Check your inbox for a six-digit verification code.' }
-        : { variant: 'destructive', title: 'Account created, email not sent', description: 'Use the resend option on the verification screen to request another email.' });
-      const methodParam = result.verificationMethod === 'link' ? '&method=link' : '';
-      router.replace(`/sign-up/verify?email=${encodeURIComponent(data.email)}${result.verificationEmailSent ? methodParam : '&send=failed'}`);
+        ? { title: 'Account created', description: 'Check your inbox for a six-digit verification code.' }
+        : { variant: 'destructive', title: 'Account created, email not sent', description: result.verificationError || 'Use the resend option on the verification screen to request another code.' });
+      router.replace(`/sign-up/verify?email=${encodeURIComponent(data.email)}${result.verificationEmailSent ? '' : '&send=failed'}`);
     } catch (error: unknown) {
       const errMsg = getErrorMessage(error);
       const code = (error as any)?.code;
       let description = errMsg;
       if (code === 'auth/email-already-in-use' || /email.*already/i.test(String(errMsg))) {
-        description = 'This email is already in use. Please try logging in instead.';
+        description = 'We could not create an account with those details. Try signing in or resetting your password.';
       }
       toast({ variant: 'destructive', title: 'Sign Up Failed', description });
     } finally {
@@ -133,6 +132,10 @@ export default function SignUpPage() {
         router.replace('/');
       }
     } catch (error: any) {
+      if (error instanceof EmailVerificationRequiredError) {
+        router.replace(`/sign-up/verify?email=${encodeURIComponent(error.email)}&send=needed`);
+        return;
+      }
       toast({
         variant: 'destructive',
         title: 'Google Sign-Up Failed',

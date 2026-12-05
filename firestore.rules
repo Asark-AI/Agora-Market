@@ -26,6 +26,11 @@ service cloud.firestore {
         && request.auth.token.superAdmin == true;
     }
 
+    function hasTotpSecondFactor() {
+      return isSignedIn()
+        && request.auth.token.get('firebase', {}).get('sign_in_second_factor', '') == 'totp';
+    }
+
     function isAdmin() {
       return isSignedIn()
         && request.auth.token.admin == true
@@ -36,18 +41,43 @@ service cloud.firestore {
     function isSuperAdmin() {
       return hasSuperAdminRole()
         && request.auth.token.email_verified == true
-        && request.auth.token.keys().hasAny(['firebase'])
-        && request.auth.token.firebase.sign_in_second_factor == 'totp';
+        && hasTotpSecondFactor();
+    }
+
+    function hasCompletedMarketplaceOtp() {
+      return isSignedIn()
+        && (
+          request.auth.token.get('admin', false) == true
+          || hasSuperAdminRole()
+          || hasLegacySuperAdminClaim()
+          || (
+            (
+            !request.auth.token.get('firebase', {}).get('identities', {}).keys().hasAny(['google.com'])
+              || request.auth.token.get('agora_email_otp_verified', false) == true
+            )
+            && (
+              request.auth.token.get('agora_email_otp_required', false) != true
+              || request.auth.token.get('agora_email_otp_verified', false) == true
+            )
+          )
+        );
+    }
+
+    function hasCompletedGoogleOtp() {
+      return hasCompletedMarketplaceOtp();
     }
 
     function isMarketplaceUser() {
       return isSignedIn()
+        && hasCompletedGoogleOtp()
         && !hasSuperAdminRole()
         && !hasLegacySuperAdminClaim();
     }
 
     function isOwner(uid) {
-      return isSignedIn() &&
+      return isSignedIn()
+        && hasCompletedGoogleOtp()
+        &&
         request.auth.uid == uid;
     }
 
@@ -63,12 +93,14 @@ service cloud.firestore {
 
     function isSellerOwner(sellerId) {
       return isMarketplaceUser() &&
+        request.auth.token.email_verified == true &&
         exists(/databases/$(database)/documents/sellers/$(sellerId)) &&
         get(/databases/$(database)/documents/sellers/$(sellerId)).data.userId == request.auth.uid;
     }
 
     function isSellerDocumentOwner(documentId) {
       return isMarketplaceUser() &&
+        request.auth.token.email_verified == true &&
         exists(/databases/$(database)/documents/sellers/$(documentId)) &&
         get(/databases/$(database)/documents/sellers/$(documentId)).data.userId == request.auth.uid;
     }
@@ -179,6 +211,7 @@ service cloud.firestore {
           'totalEarnings', 'withdrawableBalance', 'sellerBalance', 'settlementBalance'
         ]);
       allow delete: if isSignedIn()
+        && hasCompletedGoogleOtp()
         && resource.data.userId == request.auth.uid;
 
       /*
@@ -291,6 +324,7 @@ service cloud.firestore {
     */
     match /repairRequests/{requestId} {
       allow read: if isSignedIn()
+        && hasCompletedGoogleOtp()
         && (
           resource.data.buyerId == request.auth.uid
           || isSellerOwner(resource.data.sellerId)
@@ -344,6 +378,7 @@ service cloud.firestore {
       allow delete: if isSuperAdmin()
         || (
           isSignedIn()
+          && hasCompletedGoogleOtp()
           && resource.data.ownerId ==
              request.auth.uid
         );
@@ -391,6 +426,7 @@ service cloud.firestore {
       allow delete: if isSuperAdmin()
         || (
           isSignedIn()
+          && hasCompletedGoogleOtp()
           && resource.data.sellerId ==
              request.auth.uid
         );
@@ -471,6 +507,7 @@ service cloud.firestore {
 
     match /orders/{orderId} {
       allow read: if isSignedIn()
+        && hasCompletedGoogleOtp()
         && (
           request.auth.uid == resource.data.buyerId
           || isSellerOwner(resource.data.sellerId)
@@ -515,7 +552,7 @@ service cloud.firestore {
     match /sellers/{uid}/orders/{orderId} {
       allow read: if isSellerOwner(uid)
         || isSellerDocumentOwner(uid)
-        || (isSignedIn() && request.auth.uid == resource.data.buyerId);
+        || (isSignedIn() && hasCompletedGoogleOtp() && request.auth.uid == resource.data.buyerId);
       allow create: if (isSellerOwner(uid) || isSellerDocumentOwner(uid))
         && !request.resource.data.keys().hasAny([
           'paymentStatus', 'paymentAmountMinor', 'paymentReference', 'paymentProvider',
@@ -546,6 +583,7 @@ service cloud.firestore {
     */
     match /payments/{paymentId} {
       allow read: if isSignedIn()
+        && hasCompletedGoogleOtp()
         && (
           request.auth.uid ==
           resource.data.buyerId
@@ -730,6 +768,7 @@ service cloud.firestore {
 
     match /notifications/{notificationId} {
       allow read: if isSignedIn()
+        && hasCompletedGoogleOtp()
         && request.auth.uid ==
            resource.data.userId;
 
@@ -741,6 +780,7 @@ service cloud.firestore {
       allow create: if isAdmin()
         || isSuperAdmin();
       allow update: if isSignedIn()
+        && hasCompletedGoogleOtp()
         && request.auth.uid ==
            resource.data.userId
         && unchanged("userId");
@@ -815,6 +855,7 @@ service cloud.firestore {
       allow create: if isMarketplaceUser()
         && request.resource.data.userId == request.auth.uid;
       allow read: if isSignedIn()
+        && hasCompletedGoogleOtp()
         && (
           resource.data.userId ==
           request.auth.uid
@@ -832,14 +873,14 @@ service cloud.firestore {
     }
 
     match /deliveries/{deliveryId} {
-      allow read: if isSignedIn() && (
+      allow read: if isSignedIn() && hasCompletedGoogleOtp() && (
         resource.data.buyerId == request.auth.uid
         || resource.data.riderId == request.auth.uid
         || isAdmin()
         || isSuperAdmin()
       );
       allow create: if false;
-      allow update: if isSignedIn() && (
+      allow update: if isSignedIn() && hasCompletedGoogleOtp() && (
         isAdmin() || isSuperAdmin()
         || (resource.data.riderId == request.auth.uid
           && request.resource.data.buyerId == resource.data.buyerId
@@ -849,7 +890,7 @@ service cloud.firestore {
       allow delete: if isSuperAdmin();
 
       match /events/{eventId} {
-        allow read: if isSignedIn() && (
+        allow read: if isSignedIn() && hasCompletedGoogleOtp() && (
           get(/databases/$(database)/documents/deliveries/$(deliveryId)).data.buyerId == request.auth.uid
           || get(/databases/$(database)/documents/deliveries/$(deliveryId)).data.riderId == request.auth.uid
           || isAdmin() || isSuperAdmin()
@@ -878,6 +919,7 @@ service cloud.firestore {
     match /reports/{reportId} {
       allow create: if isMarketplaceUser();
       allow read: if isSignedIn()
+        && hasCompletedGoogleOtp()
         && (
           resource.data.reporterId ==
           request.auth.uid
@@ -930,6 +972,7 @@ service cloud.firestore {
     match /staff/{staffId} {
       allow read, update, delete: if isSuperAdmin();
       allow create: if isSignedIn()
+        && hasCompletedGoogleOtp()
         && request.auth.uid == staffId
         && request.resource.data.id == staffId
         && request.resource.data.email == request.auth.token.email

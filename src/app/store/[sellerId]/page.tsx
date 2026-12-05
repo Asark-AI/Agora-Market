@@ -1,5 +1,6 @@
 
-import { getSellerBySlug, getActiveProducts, getImageUrl } from '@/lib/storefront';
+import { getImageUrl } from '@/lib/storefront';
+import { getCachedActiveProducts, getCachedSellerBySlug } from '@/lib/server/storefront-cache';
 import { PublicShell } from '@/components/public-shell';
 import { ProductCard } from '@/components/product-card';
 import { notFound } from 'next/navigation';
@@ -16,13 +17,13 @@ interface StorePageProps {
 
 export default async function StorefrontPage({ params }: StorePageProps) {
   const { sellerId } = await params;
-  const seller = await getSellerBySlug(sellerId);
+  const seller = await getCachedSellerBySlug(sellerId);
 
   if (!seller) {
     notFound();
   }
 
-  const products = (await getActiveProducts([seller])).filter((product) => product.sellerId === seller.id);
+  const products = (await getCachedActiveProducts([seller])).filter((product) => product.sellerId === seller.id);
 
   const rating = ((seller.trustScore || 80) / 20).toFixed(1);
   const location = seller.pickupLocation || seller.regionId || 'Ghana';

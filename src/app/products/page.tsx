@@ -1,4 +1,5 @@
-import { getActiveProducts, getCategoryOptions } from '@/lib/storefront';
+import { getCategoryOptions } from '@/lib/storefront';
+import { getCachedActiveProducts } from '@/lib/server/storefront-cache';
 import { PublicShell } from '@/components/public-shell';
 import { MarketplaceProductsBrowser } from '@/components/marketplace-products-browser';
 
@@ -6,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const resolvedSearchParams = await searchParams;
-  const products = await getActiveProducts();
+  const products = await getCachedActiveProducts();
   const sellers = products.flatMap((product) => product.seller ? [product.seller] : []).filter((seller, index, all) => all.findIndex((entry) => entry.id === seller.id) === index);
   const categories = getCategoryOptions();
 

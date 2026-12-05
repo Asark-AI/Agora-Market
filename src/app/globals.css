@@ -3,6 +3,282 @@
 @tailwind components;
 @tailwind utilities;
 
+.app-splash {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #000;
+  opacity: 1;
+  transition: opacity 180ms ease-out;
+  pointer-events: auto;
+  padding:
+    env(safe-area-inset-top)
+    env(safe-area-inset-right)
+    env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+.app-splash-ready {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.app-splash-art-frame {
+  position: relative;
+  width: min(100%, 44.98698dvh);
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 691 / 1536;
+}
+
+.app-splash-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.app-splash-progress {
+  position: absolute;
+  left: 24.7%;
+  top: 60.25%;
+  width: 50.6%;
+  height: 0.9%;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: rgba(42, 28, 10, 0.98);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+
+.app-splash-progress-value {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #f8b82f, #ffe58a 55%, #ffc13c);
+  box-shadow: 0 0 8px rgba(255, 190, 62, 0.72);
+  transition: width 320ms ease-out;
+}
+
+.app-splash-message {
+  position: absolute;
+  top: 62.15%;
+  left: 10%;
+  display: flex;
+  width: 80%;
+  min-height: 2.2%;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 0.35rem;
+  background: rgba(5, 3, 1, 0.94);
+  color: #f0dfc3;
+  font-size: clamp(10px, 1.8vw, 15px);
+  font-style: italic;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.app-splash-error-detail {
+  max-width: 100%;
+  color: #f5c46e;
+  font-size: 0.9em;
+  font-style: normal;
+}
+
+.app-splash-retry {
+  position: absolute;
+  top: 66.3%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 1px solid rgba(255, 198, 83, 0.8);
+  border-radius: 9999px;
+  background: rgba(11, 7, 3, 0.94);
+  padding: 0.45rem 1.2rem;
+  color: #ffe3a2;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.app-splash-overlays,
+.app-splash-glow,
+.app-splash-particles {
+  position: absolute;
+  pointer-events: none;
+}
+
+.app-splash-overlays {
+  inset: 0;
+  overflow: hidden;
+}
+
+.app-splash-glow {
+  width: 10rem;
+  height: 10rem;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(255, 193, 79, 0.16) 0, rgba(255, 193, 79, 0.04) 42%, transparent 70%);
+  filter: blur(2px);
+  animation: app-splash-drift 9s ease-in-out infinite alternate;
+}
+
+.app-splash-glow-one {
+  left: 30%;
+  top: 28%;
+}
+
+.app-splash-glow-two {
+  right: 26%;
+  top: 62%;
+  animation-delay: -4s;
+}
+
+.app-splash-particles {
+  left: 50%;
+  top: 34%;
+  width: 0.22rem;
+  height: 0.22rem;
+  border-radius: 50%;
+  background: rgba(255, 205, 104, 0.8);
+  box-shadow:
+    -110px 40px 5px rgba(255, 205, 104, 0.48),
+    82px 78px 4px rgba(255, 205, 104, 0.42),
+    124px -18px 5px rgba(255, 205, 104, 0.38),
+    -42px -72px 4px rgba(255, 255, 205, 0.44);
+  animation: app-splash-pulse 3.2s ease-in-out infinite;
+}
+
+@keyframes app-splash-drift {
+  to {
+    transform: translate3d(18px, -14px, 0) scale(1.12);
+    opacity: 0.72;
+  }
+}
+
+@keyframes app-splash-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-splash,
+  .app-splash-progress-value {
+    transition: none;
+  }
+
+  .app-splash-glow,
+  .app-splash-particles {
+    animation: none;
+  }
+}
+
+@layer base {
+  :root {
+    --font-headline: "Aptos", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+    --background: 210 11% 7%;
+    --foreground: 0 0% 98%;
+    --card: 210 11% 13%;
+    --card-foreground: 0 0% 98%;
+    --popover: 210 11% 10%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 43 76% 54%;
+    --primary-foreground: 210 11% 7%;
+    --secondary: 210 12% 17%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 210 12% 16%;
+    --muted-foreground: 210 8% 75%;
+    --accent: 210 12% 18%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 0 75% 58%;
+    --destructive-foreground: 0 0% 98%;
+    --success: 150 63% 44%;
+    --success-foreground: 0 0% 98%;
+    --border: 210 8% 24%;
+    --input: 210 11% 14%;
+    --ring: 43 76% 54%;
+    --radius: 1.1rem;
+    --chart-1: 43 76% 54%;
+    --chart-2: 30 89% 48%;
+    --chart-3: 197 68% 62%;
+    --chart-4: 150 60% 45%;
+    --chart-5: 330 70% 64%;
+    --sidebar-background: 210 11% 7%;
+    --sidebar-foreground: 0 0% 98%;
+    --sidebar-primary: 43 76% 54%;
+    --sidebar-primary-foreground: 210 11% 7%;
+    --sidebar-accent: 210 12% 17%;
+    --sidebar-accent-foreground: 0 0% 98%;
+    --sidebar-border: 210 8% 24%;
+    --sidebar-ring: 43 76% 54%;
+  }
+
+  .dark {
+    --background: 210 11% 7%;
+    --foreground: 0 0% 98%;
+    --card: 210 11% 13%;
+    --card-foreground: 0 0% 98%;
+    --popover: 210 11% 10%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 43 76% 54%;
+    --primary-foreground: 210 11% 7%;
+    --secondary: 210 12% 17%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 210 12% 16%;
+    --muted-foreground: 210 8% 75%;
+    --accent: 210 12% 18%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 0 75% 58%;
+    --destructive-foreground: 0 0% 98%;
+    --success: 150 63% 44%;
+    --success-foreground: 0 0% 98%;
+    --border: 210 8% 24%;
+    --input: 210 11% 14%;
+    --ring: 43 76% 54%;
+    --sidebar-background: 210 11% 7%;
+    --sidebar-foreground: 0 0% 98%;
+    --sidebar-primary: 43 76% 54%;
+    --sidebar-primary-foreground: 210 11% 7%;
+    --sidebar-accent: 210 12% 17%;
+    --sidebar-accent-foreground: 0 0% 98%;
+    --sidebar-border: 210 8% 24%;
+    --sidebar-ring: 43 76% 54%;
+  }
+}
+
+@layer components {
+  .agora-panel {
+    background: linear-gradient(135deg, rgba(212, 167, 44, 0.14), rgba(16, 19, 22, 0.96) 38%, rgba(16, 19, 22, 1));
+    border: 1px solid rgba(212, 167, 44, 0.24);
+    box-shadow: 0 30px 80px -42px rgba(212, 167, 44, 0.45);
+  }
+
+  .agora-card {
+    background: linear-gradient(180deg, rgba(23, 27, 31, 1), rgba(32, 37, 42, 1));
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    box-shadow: 0 18px 44px -30px rgba(0, 0, 0, 0.72);
+  }
+
+  .agora-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    border-radius: 9999px;
+    border: 1px solid rgba(212, 167, 44, 0.3);
+    background: rgba(212, 167, 44, 0.08);
+    color: #f0c75e;
+    padding: 0.45rem 0.75rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+}
+
 @layer components {
   .admin-workspace {
     --background: 0 0% 6%;
@@ -411,109 +687,6 @@
 
 
 @layer base {
-  :root {
-    --font-headline: "Aptos", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
-    --background: 210 11% 7%;
-    --foreground: 0 0% 98%;
-    --card: 210 11% 13%;
-    --card-foreground: 0 0% 98%;
-    --popover: 210 11% 10%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 43 76% 54%;
-    --primary-foreground: 210 11% 7%;
-    --secondary: 210 12% 17%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 210 12% 16%;
-    --muted-foreground: 210 8% 75%;
-    --accent: 210 12% 18%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 75% 58%;
-    --destructive-foreground: 0 0% 98%;
-    --success: 150 63% 44%;
-    --success-foreground: 0 0% 98%;
-    --border: 210 8% 24%;
-    --input: 210 11% 14%;
-    --ring: 43 76% 54%;
-    --radius: 1.1rem;
-    --chart-1: 43 76% 54%;
-    --chart-2: 30 89% 48%;
-    --chart-3: 197 68% 62%;
-    --chart-4: 150 60% 45%;
-    --chart-5: 330 70% 64%;
-    --sidebar-background: 210 11% 7%;
-    --sidebar-foreground: 0 0% 98%;
-    --sidebar-primary: 43 76% 54%;
-    --sidebar-primary-foreground: 210 11% 7%;
-    --sidebar-accent: 210 12% 17%;
-    --sidebar-accent-foreground: 0 0% 98%;
-    --sidebar-border: 210 8% 24%;
-    --sidebar-ring: 43 76% 54%;
-  }
-
-  .dark {
-    --background: 210 11% 7%;
-    --foreground: 0 0% 98%;
-    --card: 210 11% 13%;
-    --card-foreground: 0 0% 98%;
-    --popover: 210 11% 10%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 43 76% 54%;
-    --primary-foreground: 210 11% 7%;
-    --secondary: 210 12% 17%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 210 12% 16%;
-    --muted-foreground: 210 8% 75%;
-    --accent: 210 12% 18%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 75% 58%;
-    --destructive-foreground: 0 0% 98%;
-    --success: 150 63% 44%;
-    --success-foreground: 0 0% 98%;
-    --border: 210 8% 24%;
-    --input: 210 11% 14%;
-    --ring: 43 76% 54%;
-    --sidebar-background: 210 11% 7%;
-    --sidebar-foreground: 0 0% 98%;
-    --sidebar-primary: 43 76% 54%;
-    --sidebar-primary-foreground: 210 11% 7%;
-    --sidebar-accent: 210 12% 17%;
-    --sidebar-accent-foreground: 0 0% 98%;
-    --sidebar-border: 210 8% 24%;
-    --sidebar-ring: 43 76% 54%;
-  }
-}
-
-@layer components {
-  .agora-panel {
-    background: linear-gradient(135deg, rgba(212, 167, 44, 0.14), rgba(16, 19, 22, 0.96) 38%, rgba(16, 19, 22, 1));
-    border: 1px solid rgba(212, 167, 44, 0.24);
-    box-shadow: 0 30px 80px -42px rgba(212, 167, 44, 0.45);
-  }
-
-  .agora-card {
-    background: linear-gradient(180deg, rgba(23, 27, 31, 1), rgba(32, 37, 42, 1));
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    box-shadow: 0 18px 44px -30px rgba(0, 0, 0, 0.72);
-  }
-
-  .agora-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    border-radius: 9999px;
-    border: 1px solid rgba(212, 167, 44, 0.3);
-    background: rgba(212, 167, 44, 0.08);
-    color: #f0c75e;
-    padding: 0.45rem 0.75rem;
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-}
-
-
-@layer base {
   * {
     @apply border-border;
   }
@@ -550,22 +723,13 @@
   }
   
   ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    display: none;
+    width: 0;
+    height: 0;
   }
 
-  ::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  ::-webkit-scrollbar-thumb {
-    background-color: hsl(var(--border));
-    border-radius: 10px;
-    border: 2px solid hsl(var(--background));
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    background-color: hsl(var(--muted-foreground) / 0.5);
+  * {
+    scrollbar-width: none;
   }
 
     /* Launch Animation Styles */
@@ -885,4 +1049,3 @@ html[data-seller-center="true"] body {
     to { opacity: 1; transform: translateY(0); }
   }
 }
-

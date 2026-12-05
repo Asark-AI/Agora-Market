@@ -8,6 +8,7 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { DashboardNav } from '@/components/dashboard-nav';
 import { DashboardHeader } from '@/components/dashboard-header';
 import { PageLoader } from '@/components/page-loader';
+import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { LayoutDashboard, Package, ShoppingCart, MoreHorizontal } from 'lucide-react';
 
@@ -21,11 +22,13 @@ export default function AppDashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { user, seller, loading, initDashboardListeners, clearListeners } = useAuth();
+  const { user, firebaseUser, seller, loading, initDashboardListeners, clearListeners } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const [fallbackTimer, setFallbackTimer] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [sessionStatus, setSessionStatus] = useState<'checking' | 'ready' | 'unverified' | 'error'>('checking');
+  const [sessionCheckAttempt, setSessionCheckAttempt] = useState(0);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => setFallbackTimer(true), 3000);
@@ -35,25 +38,78 @@ export default function AppDashboardLayout({
   useEffect(() => {
     if (loading) return;
 
-    if (!user) {
+    if (!user || !firebaseUser) {
       router.replace('/sign-in');
       return;
     }
 
-    if (!seller || !['approved', 'active'].includes(seller.status)) {
-      router.replace('/seller-signup');
-    }
-  }, [user, seller, loading, router]);
+    let active = true;
+    setSessionStatus('checking');
+
+    const checkSession = async () => {
+      try {
+        await firebaseUser.reload();
+        const idToken = await firebaseUser.getIdToken(true);
+        const response = await fetch('/api/auth/session', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${idToken}` },
+        });
+        const responseBody: unknown = await response.json().catch(() => null);
+        const sessionResult = responseBody && typeof responseBody === 'object'
+          ? responseBody as Record<string, unknown>
+          : {};
+
+        if (!response.ok) {
+          if (sessionResult.code === 'email_not_verified') {
+            if (active) setSessionStatus('unverified');
+            return;
+          }
+          if (sessionResult.code === 'not_allowed') {
+            if (active) router.replace('/admin/sign-in');
+            return;
+          }
+          throw new Error('Secure session could not be confirmed.');
+        }
+
+        if (sessionResult.ok !== true) {
+          throw new Error('Secure session initialization was not confirmed.');
+        }
+        if (active) setSessionStatus('ready');
+      } catch (error) {
+        if (!active) return;
+        console.error('Seller dashboard session check failed.', {
+          name: error instanceof Error ? error.name : 'UnknownError',
+          code: typeof error === 'object' && error && 'code' in error
+            ? String(error.code)
+            : undefined,
+        });
+        setSessionStatus('error');
+      }
+    };
+
+    void checkSession();
+    return () => { active = false; };
+  }, [user, firebaseUser, loading, router, sessionCheckAttempt]);
 
   useEffect(() => {
-    if (seller) {
+    if (sessionStatus === 'unverified' && firebaseUser) {
+      router.replace(`/sign-up/verify?email=${encodeURIComponent(firebaseUser.email || user?.email || '')}&send=needed`);
+    }
+
+    if (sessionStatus === 'ready' && (!seller || !['approved', 'active'].includes(seller.status))) {
+      router.replace('/seller-signup');
+    }
+  }, [sessionStatus, firebaseUser, seller, user, router]);
+
+  useEffect(() => {
+    if (seller && sessionStatus === 'ready') {
       initDashboardListeners();
     }
     
     return () => {
       clearListeners();
     };
-  }, [seller, initDashboardListeners, clearListeners]);
+  }, [seller, sessionStatus, initDashboardListeners, clearListeners]);
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -70,8 +126,22 @@ export default function AppDashboardLayout({
     return <PageLoader />;
   }
 
-  if (!user) {
+  if (!user || !firebaseUser || sessionStatus === 'unverified') {
     return null;
+  }
+
+  if (sessionStatus === 'checking') {
+    return <PageLoader />;
+  }
+
+  if (sessionStatus === 'error') {
+    return (
+      <div role="alert" className="mx-auto grid min-h-[50svh] max-w-md content-center gap-4 p-6 text-center">
+        <p className="text-sm text-muted-foreground">Agora couldn&apos;t confirm your secure session. Check your connection and retry.</p>
+        <Button onClick={() => setSessionCheckAttempt((attempt) => attempt + 1)}>Retry</Button>
+        <Button asChild variant="outline"><Link href="/sign-in">Back to sign in</Link></Button>
+      </div>
+    );
   }
 
   if (!seller) {

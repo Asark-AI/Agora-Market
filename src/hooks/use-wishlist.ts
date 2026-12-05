@@ -2,19 +2,19 @@
 
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import type { Product, ServiceProduct } from '@/lib/types';
+import type { CatalogCartProduct, Product, ServiceProduct } from '@/lib/types';
 import { toast } from '@/hooks/use-toast';
 import { enqueueOfflineAction, indexedDbStorage } from '@/lib/offline/storage';
 
 export type WishlistItem = {
-  product: Product | ServiceProduct;
+  product: Product | ServiceProduct | CatalogCartProduct;
 };
 
 interface WishlistState {
   items: WishlistItem[];
-  addToWishlist: (product: Product | ServiceProduct) => void;
+  addToWishlist: (product: Product | ServiceProduct | CatalogCartProduct) => void;
   removeFromWishlist: (productId: string) => void;
-  toggleWishlist: (product: Product | ServiceProduct) => void;
+  toggleWishlist: (product: Product | ServiceProduct | CatalogCartProduct) => void;
   isFavorite: (productId: string) => boolean;
 }
 

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
-import { hasSuperAdminRole, SESSION_COOKIE } from '@/lib/server/admin-auth';
+import { getAdminAuth } from '@/lib/firebase-admin';
+import { hasCompletedMarketplaceOtp, hasSuperAdminRole, SESSION_COOKIE } from '@/lib/server/admin-auth';
 import type { DecodedIdToken } from 'firebase-admin/auth';
 
 const cookieOptions = {
@@ -46,21 +46,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Super Admin accounts must use the separate admin sign-in.', code: 'not_allowed' }, { status: 403 });
   }
   if (decodedToken.email_verified !== true) {
-    let seller;
-    try {
-      seller = await getAdminDb().collection('sellers')
-        .where('userId', '==', decodedToken.uid)
-        .limit(1)
-        .get();
-    } catch (error) {
-      console.error('Secure session seller verification failed.', {
-        name: error instanceof Error ? error.name : 'UnknownError',
-      });
-      return NextResponse.json({ error: 'Agora could not validate the session right now.', code: 'session_unavailable' }, { status: 503 });
-    }
-    if (seller.empty) {
-      return NextResponse.json({ error: 'Verify your email before creating a secure session.', code: 'email_not_verified' }, { status: 403 });
-    }
+    const response = NextResponse.json({ error: 'Verify your email before starting a secure session.', code: 'email_not_verified' }, { status: 403 });
+    response.cookies.set(SESSION_COOKIE, '', { ...cookieOptions, maxAge: 0 });
+    return response;
+  }
+  if (!hasCompletedMarketplaceOtp(decodedToken)) {
+    const response = NextResponse.json({ error: 'Complete Agora email verification before starting a secure session.', code: 'email_otp_required' }, { status: 403 });
+    response.cookies.set(SESSION_COOKIE, '', { ...cookieOptions, maxAge: 0 });
+    return response;
   }
 
   try {

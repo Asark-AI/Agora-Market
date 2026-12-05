@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { PublicShell } from '@/components/public-shell';
 import { SolutionBuilderClient } from '@/components/solution-builder';
-import { getActiveProducts } from '@/lib/storefront';
+import { getCachedActiveProducts } from '@/lib/server/storefront-cache';
 import { getPublicSolutionDefinitionBySlug } from '@/lib/server/solutions';
 
 export const dynamic = 'force-dynamic';
@@ -10,7 +10,7 @@ export default async function SolutionPage({ params }: { params: Promise<{ slug:
   const { slug } = await params;
   const solution = await getPublicSolutionDefinitionBySlug(slug);
   if (!solution) notFound();
-  const products = await getActiveProducts();
+  const products = await getCachedActiveProducts();
 
   return (
     <PublicShell>

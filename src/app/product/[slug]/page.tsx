@@ -1,4 +1,5 @@
-import { getActiveProducts, getProductBySlug, getRelatedProducts } from '@/lib/storefront';
+import { getProductBySlug, getRelatedProducts } from '@/lib/storefront';
+import { getCachedActiveProducts } from '@/lib/server/storefront-cache';
 import { PublicShell } from '@/components/public-shell';
 import { ProductDetailView } from '@/components/product-detail-view';
 import { notFound } from 'next/navigation';
@@ -11,7 +12,7 @@ interface ProductPageProps {
 
 export default async function ProductPage({ params }: ProductPageProps) {
   const { slug } = await params;
-  const products = await getActiveProducts();
+  const products = await getCachedActiveProducts();
   const product = await getProductBySlug(slug, products);
 
   if (!product) {

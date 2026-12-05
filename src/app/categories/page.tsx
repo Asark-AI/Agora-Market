@@ -1,4 +1,4 @@
-import { getActiveProducts } from '@/lib/storefront';
+import { getCachedActiveProducts } from '@/lib/server/storefront-cache';
 import { PublicShell } from '@/components/public-shell';
 import { ProductCard } from '@/components/product-card';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function CategoriesPage({ searchParams }: { searchParams: Promise<{ category?: string; department?: string; q?: string }> }) {
   const resolvedSearchParams = await searchParams;
-  const products = await getActiveProducts();
+  const products = await getCachedActiveProducts();
   const selectedCategory = resolvedSearchParams.category;
   const selectedDepartment = electronicsCategoryTree.find((department) => department.id === resolvedSearchParams.department);
   const query = resolvedSearchParams.q?.trim().toLowerCase() || '';

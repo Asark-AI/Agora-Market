@@ -10,6 +10,7 @@ export class EmailOtpRequestError extends Error {
     readonly status: number,
     readonly code = 'server_error',
     readonly retryAfterSeconds?: number,
+    readonly requiresOtp = false,
   ) {
     super(message);
     this.name = 'EmailOtpRequestError';
@@ -35,7 +36,9 @@ export async function requireEmailOtpIdentity(
   if (identity.role === 'super_admin' || identity.superAdmin === true) {
     throw new EmailOtpRequestError('This account cannot use marketplace email verification.', 403, 'not_allowed');
   }
-  if (!options.allowVerified && identity.email_verified === true) {
+  const pendingOtp = identity.agora_email_otp_required === true
+    && identity.agora_email_otp_verified !== true;
+  if (!options.allowVerified && identity.email_verified === true && !pendingOtp) {
     throw new EmailOtpRequestError('This email address is already verified.', 409, 'already_verified');
   }
   if (typeof identity.email !== 'string' || !identity.email) {
@@ -57,7 +60,11 @@ export function emailOtpErrorResponse(error: unknown) {
       ? { 'Retry-After': String(error.retryAfterSeconds) }
       : undefined;
     return Response.json(
-      { error: error.message, code: error.code },
+      {
+        error: error.message,
+        code: error.code,
+        ...(error.requiresOtp ? { requiresOtp: true } : {}),
+      },
       { status: error.status, ...(headers ? { headers } : {}) },
     );
   }

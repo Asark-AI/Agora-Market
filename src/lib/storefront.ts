@@ -69,6 +69,65 @@ export function getStoreBannerUrl(image?: string | null) {
   return image || DEFAULT_BANNER;
 }
 
+function toPublicSeller(id: string, value: unknown): Seller {
+  const seller = value as Partial<Seller>;
+  const customization = seller.customization;
+
+  return sanitizeForClient({
+    id,
+    name: seller.name,
+    businessType: seller.businessType,
+    regionId: seller.regionId,
+    description: seller.description,
+    logoUrl: seller.logoUrl,
+    storefrontBannerUrl: seller.storefrontBannerUrl,
+    isVerifiedArtisan: seller.isVerifiedArtisan,
+    shipsGlobally: seller.shipsGlobally,
+    deliveryOptions: seller.deliveryOptions,
+    paymentOptions: seller.paymentOptions,
+    pickupLocation: seller.pickupLocation,
+    googleMapsUrl: seller.googleMapsUrl,
+    trustScore: seller.trustScore,
+    followerCount: seller.followerCount,
+    customization: customization ? {
+      layout: customization.layout,
+      themeColor: customization.themeColor,
+      font: customization.font,
+      socials: customization.socials,
+      seo: customization.seo,
+      features: customization.features,
+      widgets: customization.widgets,
+      policies: customization.policies,
+    } : undefined,
+  }) as Seller;
+}
+
+function toPublicProduct(value: unknown): Omit<Product, 'id'> {
+  const product = value as Partial<Product>;
+
+  return sanitizeForClient({
+    name: product.name,
+    description: product.description,
+    price: product.price,
+    discountPrice: product.discountPrice,
+    images: product.images,
+    videos: product.videos,
+    categoryId: product.categoryId,
+    sellerId: product.sellerId,
+    regionId: product.regionId,
+    stock: product.stock,
+    soldCount: product.soldCount,
+    status: product.status,
+    views: product.views,
+    favorites: product.favorites,
+    ratingAverage: product.ratingAverage,
+    ratingCount: product.ratingCount,
+    ratingTotal: product.ratingTotal,
+    specifications: product.specifications,
+    createdAt: product.createdAt,
+  }) as Omit<Product, 'id'>;
+}
+
 async function getFirestoreModule() {
   if (!db) return null;
 
@@ -87,10 +146,7 @@ export async function getActiveSellers(): Promise<Seller[]> {
   try {
     const { collection, getDocs, query, where } = firestore;
     const sellersSnapshot = await getDocs(query(collection(db, 'sellers'), where('status', '==', 'active')));
-    return sellersSnapshot.docs.map((doc) => ({
-      id: doc.id,
-      ...(sanitizeForClient(doc.data() as Omit<Seller, 'id'>) as Omit<Seller, 'id'>),
-    }) as Seller);
+    return sellersSnapshot.docs.map((document) => toPublicSeller(document.id, document.data()));
   } catch (error) {
     console.warn('Unable to load active sellers:', error);
     return [];
@@ -121,7 +177,7 @@ export async function getActiveProducts(activeSellers?: Seller[]): Promise<Store
 
     const sellersById = new Map(sellers.map((seller) => [seller.id, seller]));
     const products = productSnapshots.flatMap((snapshot) => snapshot.docs.map((document) => {
-      const product = sanitizeForClient(document.data() as Omit<Product, 'id'>) as Omit<Product, 'id'>;
+      const product = toPublicProduct(document.data());
       const seller = sellersById.get(product.sellerId);
       return {
         id: document.id,

@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { confirmPasswordReset, verifyPasswordResetCode } from 'firebase/auth';
 import { AlertCircle, Check, Eye, EyeOff, LoaderCircle, LockKeyhole } from 'lucide-react';
 import { AuthShell } from '@/components/auth-shell';
+import { AuthFormSkeleton } from '@/components/auth-form-skeleton';
 import { AppLogo } from '@/components/app-logo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -141,10 +142,7 @@ export default function ResetPasswordPage() {
         <span className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Agora Ghana</span>
       </div>
       {status === 'checking' && (
-        <div className="agora-card flex items-center justify-center gap-3 rounded-2xl p-8 text-sm text-muted-foreground" role="status">
-          <LoaderCircle className="size-5 animate-spin text-primary" />
-          Verifying secure link…
-        </div>
+        <AuthFormSkeleton fieldCount={2} statusText="Verifying your secure reset link..." />
       )}
 
       {status === 'ready' && (

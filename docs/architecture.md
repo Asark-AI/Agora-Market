@@ -10,7 +10,13 @@ The existing seller model is stored under `sellers/{sellerId}` with nested produ
 
 Firebase `uid` is the canonical identity across all Agora applications. Capabilities belong to the identity, but client-provided capability values are never authorization. Server operations must verify the Firebase token, capability status, resource ownership, and current resource state.
 
-Existing approved/active sellers can sign in and open Seller Center without completing email verification. New seller registration still requires a verified email. Super Admin authentication still requires a verified email and TOTP, and rider onboarding and server APIs that explicitly require verified marketplace identities retain their existing checks.
+Existing verified accounts remain supported. New marketplace accounts must complete server-validated email OTP before Agora creates a secure marketplace session or grants protected Firestore access. Super Admin authentication requires a verified email, a provisioned `super_admin` role, and a Firebase TOTP second-factor sign-in. The server verifies the TOTP sign-in claim before creating an Admin session, and Firestore rules require the same claim for Super Admin data access. Newly enrolled administrators must sign in again with an authenticator code before receiving a protected session.
+
+### Marketplace email verification
+
+Email/password and new Google sign-ups use a six-digit, ten-minute code delivered server-side through Resend. The Admin SDK stores only a salted HMAC challenge, tracks attempts and resend cooldowns in Firestore, and updates Firebase email verification only after successful code validation. New accounts are gated with the `agora_email_otp_required` and `agora_email_otp_verified` custom claims; secure session creation, marketplace server guards, and Firestore rules enforce the gate. Existing verified profiles are grandfathered during Google sign-in.
+
+Delivery requires `RESEND_API_KEY`, a verified `EMAIL_FROM` sender, a 32-character-or-longer `EMAIL_OTP_HMAC_SECRET`, and the public HTTPS `AGORA_APP_URL` in production. Firebase Admin credentials remain server-only.
 
 The shared type layer now includes:
 

@@ -2,6 +2,7 @@ import 'server-only';
 
 import { createHash } from 'node:crypto';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { getRateLimitRetryAfterSeconds } from '@/lib/rate-limit-policy';
 
 export class RateLimitError extends Error {
   constructor(public readonly retryAfterSeconds: number) {
@@ -33,9 +34,14 @@ export async function enforceActorRateLimit(input: {
     if (!Number.isSafeInteger(count) || count < 0) {
       throw new Error('Invalid rate-limit bucket state.');
     }
-    if (count >= input.limit) {
-      throw new RateLimitError(Math.max(1, Math.ceil((windowStart + input.windowMs - now) / 1000)));
-    }
+    const retryAfterSeconds = getRateLimitRetryAfterSeconds({
+      count,
+      limit: input.limit,
+      windowStart,
+      windowMs: input.windowMs,
+      now,
+    });
+    if (retryAfterSeconds !== null) throw new RateLimitError(retryAfterSeconds);
     transaction.set(bucketRef, {
       scope: input.scope,
       windowStart,

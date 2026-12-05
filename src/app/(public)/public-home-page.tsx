@@ -1,4 +1,4 @@
-import { getActiveProducts } from '@/lib/storefront';
+import { getCachedActiveProducts } from '@/lib/server/storefront-cache';
 import { PublicShell } from '@/components/public-shell';
 import { ProductCard } from '@/components/product-card';
 import Link from 'next/link';
@@ -19,7 +19,7 @@ const homeCategories = [
 ];
 
 export default async function PublicHomePage() {
-  const products = await getActiveProducts();
+  const products = await getCachedActiveProducts();
   const flashDeals = products.filter((product) => product.discountPrice && product.discountPrice < product.price).slice(0, 8);
   const flashDealIds = new Set(flashDeals.map((product) => product.id));
   const feed = products.filter((product) => !flashDealIds.has(product.id));

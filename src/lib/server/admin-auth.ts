@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getAdminAuth } from '@/lib/firebase-admin';
+import { hasTotpSecondFactor } from '@/lib/admin-mfa';
 import type { DecodedIdToken } from 'firebase-admin/auth';
 
 const SESSION_COOKIE = '__session';
@@ -15,13 +16,19 @@ export type AdminIdentity = Pick<DecodedIdToken, 'uid' | 'email' | 'name'> & {
   isSuperAdmin: true;
 };
 
-function hasTotpSecondFactor(identity: DecodedIdToken) {
-  const firebaseClaims = identity.firebase as { sign_in_second_factor?: unknown } | undefined;
-  return firebaseClaims?.sign_in_second_factor === 'totp';
-}
-
 export function hasSuperAdminRole(identity: DecodedIdToken) {
   return identity.role === ADMIN_ROLE;
+}
+
+export function hasCompletedMarketplaceOtp(identity: DecodedIdToken) {
+  const isPrivilegedIdentity = identity.admin === true
+    || hasSuperAdminRole(identity)
+    || identity.superAdmin === true;
+  const verified = identity.agora_email_otp_verified === true;
+  const hasGoogleIdentity = Object.prototype.hasOwnProperty.call(identity.firebase?.identities || {}, 'google.com');
+  const googleOtpComplete = !hasGoogleIdentity || verified;
+  const requiredOtpComplete = identity.agora_email_otp_required !== true || verified;
+  return isPrivilegedIdentity || (googleOtpComplete && requiredOtpComplete);
 }
 
 export function isSuperAdminIdentity(identity: DecodedIdToken) {
@@ -62,7 +69,8 @@ async function verifyCookieSession(cookieName: string): Promise<DecodedIdToken |
 }
 
 export async function verifySession(): Promise<DecodedIdToken | null> {
-  return verifyCookieSession(SESSION_COOKIE);
+  const decodedToken = await verifyCookieSession(SESSION_COOKIE);
+  return decodedToken?.email_verified === true && hasCompletedMarketplaceOtp(decodedToken) ? decodedToken : null;
 }
 
 async function verifiedAdminSession() {
@@ -108,7 +116,7 @@ export async function requireSuperAdminToken(idToken: string): Promise<AdminIden
 
   const decodedToken = await getAdminAuth().verifyIdToken(idToken, true);
   const identity = await activeAdminIdentity(decodedToken);
-  if (!identity) throw new Error('Super Admin access with verified email and TOTP MFA is required.');
+  if (!identity) throw new Error('Super Admin access with a verified email, provisioned account, and TOTP MFA is required.');
   return identity;
 }
 

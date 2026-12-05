@@ -7,7 +7,6 @@ import { ChevronDown, CheckCircle2, Filter, Search, Truck, RefreshCw } from 'luc
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Input } from '@/components/ui/input';
 import { ProductCard } from '@/components/product-card';
-import { ProductCardSkeleton } from '@/components/loading-skeletons';
 import { getCategoryLabel, type StorefrontProduct } from '@/lib/storefront';
 import type { Seller } from '@/lib/types';
 
@@ -38,7 +37,6 @@ export function MarketplaceProductsBrowser({ initialProducts, categories, seller
   const [deliveryOption, setDeliveryOption] = useState<DeliveryOption>('');
   const [ratingFilter, setRatingFilter] = useState<RatingFilterOption>('');
   const [visibleCount, setVisibleCount] = useState(BATCH_SIZE);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
@@ -165,12 +163,8 @@ export function MarketplaceProductsBrowser({ initialProducts, categories, seller
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting && !isLoadingMore && visibleCount < filteredProducts.length) {
-          setIsLoadingMore(true);
-          window.setTimeout(() => {
-            setVisibleCount((current) => Math.min(current + BATCH_SIZE, filteredProducts.length));
-            setIsLoadingMore(false);
-          }, 500);
+        if (entries[0]?.isIntersecting && visibleCount < filteredProducts.length) {
+          setVisibleCount((current) => Math.min(current + BATCH_SIZE, filteredProducts.length));
         }
       },
       { rootMargin: '240px' }
@@ -178,7 +172,7 @@ export function MarketplaceProductsBrowser({ initialProducts, categories, seller
 
     observer.observe(node);
     return () => observer.disconnect();
-  }, [filteredProducts.length, isLoadingMore, visibleCount]);
+  }, [filteredProducts.length, visibleCount]);
 
   const visibleProducts = filteredProducts.slice(0, visibleCount);
   const hasMore = visibleCount < filteredProducts.length;
@@ -297,12 +291,6 @@ export function MarketplaceProductsBrowser({ initialProducts, categories, seller
               {visibleProducts.map((product) => (
                 <div key={product.id} className="min-w-0"><ProductCard product={product} /></div>
               ))}
-            </div>
-          )}
-
-          {isLoadingMore && (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-              {Array.from({ length: 4 }).map((_, index) => <ProductCardSkeleton key={index} />)}
             </div>
           )}
 

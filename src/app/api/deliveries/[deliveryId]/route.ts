@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { getAdminAuth } from '@/lib/firebase-admin';
 import { assertDeliveryTransition } from '@/lib/delivery/state-machine';
-import { hasSuperAdminRole, requireSuperAdminToken, verifyAdminSession, verifySession, verifySuperAdminSession } from '@/lib/server/admin-auth';
+import { hasCompletedMarketplaceOtp, hasSuperAdminRole, requireSuperAdminToken, verifyAdminSession, verifySession, verifySuperAdminSession } from '@/lib/server/admin-auth';
 import type { DeliveryStatus } from '@/lib/types';
 import type { DecodedIdToken } from 'firebase-admin/auth';
 
@@ -30,6 +30,7 @@ async function getIdentity(request: NextRequest): Promise<DecodedIdToken | null>
   try {
     const idToken = header.slice(7);
     const identity = await getAdminAuth().verifyIdToken(idToken, true);
+    if (!hasCompletedMarketplaceOtp(identity)) return null;
     if (hasSuperAdminRole(identity)) {
       await requireSuperAdminToken(idToken);
     }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { after, before, beforeEach, test } from 'node:test';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 
 let environment: RulesTestEnvironment;
 
@@ -19,7 +19,7 @@ function superAdminDb(uid: string, claims: Record<string, unknown> = {}) {
   return environment.authenticatedContext(uid, {
     email_verified: true,
     role: 'super_admin',
-    firebase: { sign_in_second_factor: 'totp' },
+    firebase: { sign_in_provider: 'password', sign_in_second_factor: 'totp' },
     ...claims,
   }).firestore();
 }
@@ -119,6 +119,7 @@ beforeEach(async () => {
       setDoc(doc(db, 'aiShoppingToolAudit', 'audit-entry'), { actorId: 'user-b' }),
       setDoc(doc(db, 'apiRateLimits', 'limit-entry'), { scope: 'checkout', count: 1 }),
       setDoc(doc(db, 'adminAuditLogs', 'audit-entry'), { adminUid: 'admin-a' }),
+      setDoc(doc(db, 'staff', 'staff-a'), { id: 'staff-a', name: 'Staff A' }),
     ]);
   });
 });
@@ -130,7 +131,42 @@ test('users cannot read or update another user profile', async () => {
   await assertFails(updateDoc(doc(db, 'users', 'user-b'), { email: 'changed@example.test' }));
 });
 
-test('unverified existing sellers can read their dashboard data without creating account records', async () => {
+test('marketplace profiles stay inaccessible until required email OTP is completed', async () => {
+  const unpreparedGoogle = environment.authenticatedContext('user-a', {
+    email: 'a@example.test',
+    email_verified: true,
+    firebase: { sign_in_provider: 'google.com', identities: { 'google.com': ['a@example.test'] } },
+  }).firestore();
+  const pendingGoogle = environment.authenticatedContext('user-a', {
+    email: 'a@example.test',
+    email_verified: true,
+    firebase: { sign_in_provider: 'google.com', identities: { 'google.com': ['a@example.test'] } },
+    agora_email_otp_required: true,
+    agora_email_otp_verified: false,
+  }).firestore();
+  const verifiedGoogle = environment.authenticatedContext('user-a', {
+    email: 'a@example.test',
+    email_verified: true,
+    firebase: { sign_in_provider: 'google.com', identities: { 'google.com': ['a@example.test'] } },
+    agora_email_otp_required: true,
+    agora_email_otp_verified: true,
+  }).firestore();
+  const pendingPassword = environment.authenticatedContext('user-a', {
+    email: 'a@example.test',
+    email_verified: true,
+    firebase: { sign_in_provider: 'password', identities: {} },
+    agora_email_otp_required: true,
+    agora_email_otp_verified: false,
+  }).firestore();
+
+  await assertFails(getDoc(doc(unpreparedGoogle, 'users', 'user-a')));
+  await assertFails(getDoc(doc(pendingGoogle, 'users', 'user-a')));
+  await assertFails(getDoc(doc(pendingPassword, 'users', 'user-a')));
+  await assertSucceeds(getDoc(doc(verifiedGoogle, 'users', 'user-a')));
+  await assertSucceeds(getDoc(doc(userDb('user-a'), 'users', 'user-a')));
+});
+
+test('unverified existing sellers cannot access private seller data or create account records', async () => {
   const db = environment.authenticatedContext('unverified-seller', {
     email: 'seller@example.test',
     email_verified: false,
@@ -175,15 +211,18 @@ test('unverified existing sellers can read their dashboard data without creating
     });
   });
   await assertSucceeds(getDoc(doc(db, 'sellers', 'existing-seller')));
-  await assertSucceeds(getDocs(collection(db, 'sellers', 'existing-seller', 'customers')));
-  await assertSucceeds(getDocs(collection(db, 'sellers', 'existing-seller', 'suppliers')));
-  await assertSucceeds(getDocs(collection(db, 'sellers', 'existing-seller', 'orders')));
-  await assertSucceeds(getDocs(collection(db, 'sellers', 'existing-seller', 'repairRequests')));
-  await assertSucceeds(getDocs(collection(db, 'sellers', 'existing-seller', 'stockAdjustments')));
-  await assertSucceeds(getDocs(collection(db, 'sellers', 'existing-seller', 'payoutMethods')));
-  await assertSucceeds(getDocs(collection(db, 'sellers', 'existing-seller', 'purchaseOrders')));
-  await assertSucceeds(getDocs(collection(db, 'sellers', 'existing-seller', 'messages')));
+  await assertFails(getDocs(collection(db, 'sellers', 'existing-seller', 'customers')));
+  await assertFails(getDocs(collection(db, 'sellers', 'existing-seller', 'suppliers')));
+  await assertFails(getDocs(collection(db, 'sellers', 'existing-seller', 'orders')));
+  await assertFails(getDocs(collection(db, 'sellers', 'existing-seller', 'repairRequests')));
+  await assertFails(getDocs(collection(db, 'sellers', 'existing-seller', 'stockAdjustments')));
+  await assertFails(getDocs(collection(db, 'sellers', 'existing-seller', 'payoutMethods')));
+  await assertFails(getDocs(collection(db, 'sellers', 'existing-seller', 'purchaseOrders')));
+  await assertFails(getDocs(collection(db, 'sellers', 'existing-seller', 'messages')));
   await assertSucceeds(getDocs(collection(db, 'sellers', 'existing-seller', 'products')));
+  await assertFails(setDoc(doc(db, 'sellers', 'existing-seller', 'products', 'unverified-product'), {
+    name: 'Unverified product',
+  }));
   await assertFails(setDoc(doc(db, 'users', 'unverified-seller'), {
     id: 'unverified-seller',
     email: 'seller@example.test',
@@ -196,30 +235,49 @@ test('unverified existing sellers can read their dashboard data without creating
   }));
 });
 
-test('Super Admin Firestore access requires the trusted role, verified email and TOTP factor', async () => {
+test('Super Admin Firestore access requires a trusted role, verified email, and TOTP sign-in', async () => {
   const admin = superAdminDb('admin-a');
-  const missingMfa = environment.authenticatedContext('admin-no-mfa', {
+  const adminWithoutTotp = superAdminDb('admin-no-totp', {
+    firebase: { sign_in_provider: 'password' },
+  });
+  const missingRole = environment.authenticatedContext('admin-no-role', {
     email_verified: true,
-    role: 'super_admin',
-    admin: true,
   }).firestore();
   const legacyClaim = environment.authenticatedContext('admin-legacy', {
     email_verified: true,
     superAdmin: true,
-    firebase: { sign_in_second_factor: 'totp' },
   }).firestore();
   const unverified = environment.authenticatedContext('admin-unverified', {
     email_verified: false,
     role: 'super_admin',
-    firebase: { sign_in_second_factor: 'totp' },
   }).firestore();
 
   await assertSucceeds(getDoc(doc(admin, 'adminAuditLogs', 'audit-entry')));
   await assertFails(setDoc(doc(admin, 'adminAuditLogs', 'client-forgery'), { adminUid: 'admin-a' }));
-  await assertFails(getDoc(doc(missingMfa, 'adminAuditLogs', 'audit-entry')));
-  await assertFails(getDoc(doc(missingMfa, 'users', 'user-b')));
+  await assertFails(getDoc(doc(adminWithoutTotp, 'adminAuditLogs', 'audit-entry')));
+  await assertFails(getDoc(doc(missingRole, 'adminAuditLogs', 'audit-entry')));
+  await assertFails(getDoc(doc(missingRole, 'users', 'user-b')));
   await assertFails(getDoc(doc(legacyClaim, 'adminAuditLogs', 'audit-entry')));
   await assertFails(getDoc(doc(unverified, 'adminAuditLogs', 'audit-entry')));
+});
+
+test('only TOTP-authenticated Super Admins can list staff records', async () => {
+  const admin = superAdminDb('admin-a');
+  const authenticatedUserWithoutAdminClaims = environment.authenticatedContext('user-without-admin-claims', {
+    email: 'agoragh0@gmail.com',
+    email_verified: true,
+    firebase: { sign_in_provider: 'password' },
+  }).firestore();
+  const adminWithoutMfa = environment.authenticatedContext('admin-no-mfa', {
+    email_verified: true,
+    role: 'super_admin',
+    firebase: { sign_in_provider: 'password' },
+  }).firestore();
+
+  const staff = await assertSucceeds(getDocs(collection(admin, 'staff')));
+  assert.deepEqual(staff.docs.map((member) => member.id), ['staff-a']);
+  await assertFails(getDocs(collection(adminWithoutMfa, 'staff')));
+  await assertFails(getDocs(collection(authenticatedUserWithoutAdminClaims, 'staff')));
 });
 
 test('riders may read only their own profile and cannot write review state', async () => {
@@ -252,13 +310,13 @@ test('users cannot grant themselves the Super Admin profile role', async () => {
 });
 
 test('Super Admin accounts cannot create marketplace seller profiles', async () => {
-  const db = environment.authenticatedContext('admin-without-mfa', {
+  const db = environment.authenticatedContext('admin-account', {
     email_verified: true,
     role: 'super_admin',
   }).firestore();
 
-  await assertFails(setDoc(doc(db, 'sellers', 'admin-without-mfa'), {
-    userId: 'admin-without-mfa',
+  await assertFails(setDoc(doc(db, 'sellers', 'admin-account'), {
+    userId: 'admin-account',
     status: 'pending',
   }));
 });
@@ -398,6 +456,27 @@ test('sellers cannot grant themselves Premium or write subscription payment stat
     subscriptionPlan: 'premium',
   }));
   await assertFails(getDoc(doc(seller, 'sellerSubscriptionLocks', 'seller-a')));
+});
+
+test('verified marketplace users can create a Basic seller profile and application atomically', async () => {
+  const uid = 'new-seller';
+  const db = userDb(uid);
+  const sellerId = 'new-seller-profile';
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'sellers', sellerId), {
+    userId: uid,
+    status: 'pending',
+    subscriptionPlan: 'basic',
+  });
+  batch.set(doc(db, 'sellerApplications', sellerId), {
+    userId: uid,
+    sellerId,
+    storeName: 'New Store',
+    businessType: 'store',
+    status: 'pending',
+  });
+
+  await assertSucceeds(batch.commit());
 });
 
 test('AI audit documents are inaccessible to client identities', async () => {

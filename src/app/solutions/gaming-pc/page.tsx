@@ -1,4 +1,4 @@
-import { getActiveProducts } from '@/lib/storefront';
+import { getCachedActiveProducts } from '@/lib/server/storefront-cache';
 import { PublicShell } from '@/components/public-shell';
 import { SolutionBuilderClient } from '@/components/solution-builder';
 import { getPublicSolutionDefinitionBySlug } from '@/lib/server/solutions';
@@ -19,7 +19,7 @@ export default async function GamingPcSolutionPage() {
     );
   }
 
-  const products = await getActiveProducts();
+  const products = await getCachedActiveProducts();
 
   return (
     <PublicShell>

@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { sendEmailVerification, signOut } from 'firebase/auth';
+import { signOut } from 'firebase/auth';
 import { Mail } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LiquidLoader } from '@/components/liquid-loader';
 import { AuthShell } from '@/components/auth-shell';
 import { auth } from '@/lib/firebase';
-import { useAuth, useAuthStore } from '@/hooks/use-auth';
+import { useAuth } from '@/hooks/use-auth';
 import {
   acquireSubmissionLock,
   createResentOtpState,
@@ -54,16 +54,16 @@ function isNetworkFailure(error: unknown) {
 export default function VerifySignupEmailPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { firebaseUser, seller, refreshAuthProfile } = useAuth();
+  const { firebaseUser, refreshAuthProfile } = useAuth();
   const email = searchParams.get('email') || firebaseUser?.email || auth?.currentUser?.email || '';
   const sendStatus = searchParams.get('send');
-  const [verificationMethod, setVerificationMethod] = useState<'code' | 'link'>(searchParams.get('method') === 'link' ? 'link' : 'code');
   const [action, setAction] = useState<VerificationAction>(null);
   const [checkError, setCheckError] = useState('');
   const [errorCode, setErrorCode] = useState<string>();
   const [statusMessage, setStatusMessage] = useState('');
   const [code, setCode] = useState('');
   const [emailVerified, setEmailVerified] = useState(false);
+  const [hasEverReceivedCode, setHasEverReceivedCode] = useState(sendStatus !== 'failed');
   const [verificationOutcomeUnknown, setVerificationOutcomeUnknown] = useState(false);
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
   const [resendAfter, setResendAfter] = useState<number | null>(null);
@@ -126,10 +126,7 @@ export default function VerifySignupEmailPage() {
         if (sessionResult?.ok !== true) throw new Error('Secure session initialization was not confirmed.');
 
         await refreshAuthProfile(currentUser);
-        const currentSeller = useAuthStore.getState().seller;
-        router.replace(currentSeller
-          ? ['approved', 'active'].includes(currentSeller.status) ? '/dashboard' : '/seller/application-status'
-          : '/');
+        router.replace('/sign-up/verification-success');
       });
     } catch (error) {
       console.error('Verified email session initialization failed.', {
@@ -177,7 +174,8 @@ export default function VerifySignupEmailPage() {
       setVerificationOutcomeUnknown(false);
       setExpiresAt(status.expiresAt);
       setResendAfter(status.resendAfter);
-      if (status.codeStatus === 'expired') {
+      if (status.expiresAt !== null || status.codeStatus === 'pending') setHasEverReceivedCode(true);
+      if (status.codeStatus === 'expired' && hasEverReceivedCode) {
         setErrorCode('expired_code');
         setCheckError(getEmailVerificationErrorMessage('expired_code'));
       } else if (status.codeStatus === 'locked') {
@@ -186,9 +184,7 @@ export default function VerifySignupEmailPage() {
       }
 
       if (!status.verified && showPendingMessage) {
-        setStatusMessage(verificationMethod === 'link'
-          ? 'Your email is not verified yet. Open the verification link, then check again.'
-          : 'Your email is not verified yet. Enter the six-digit code to continue.');
+        setStatusMessage('Your email is not verified yet. Enter the six-digit code to continue.');
       }
     } catch (error) {
       setErrorCode(isNetworkFailure(error) ? 'network_error' : 'server_error');
@@ -199,7 +195,7 @@ export default function VerifySignupEmailPage() {
       statusLock.current = false;
       if (showPendingMessage) setAction(null);
     }
-  }, [establishMarketplaceSession, fetchVerificationStatus, firebaseUser, verificationMethod]);
+  }, [establishMarketplaceSession, fetchVerificationStatus, firebaseUser, hasEverReceivedCode]);
 
   useEffect(() => {
     if (!firebaseUser && !auth?.currentUser) return;
@@ -339,14 +335,8 @@ export default function VerifySignupEmailPage() {
 
   const retrySession = async () => {
     const currentUser = auth?.currentUser ?? firebaseUser;
-    if (!currentUser || action || (!emailVerified && !seller)) return;
+    if (!currentUser || action || !emailVerified) return;
     await establishMarketplaceSession(currentUser, emailVerified);
-  };
-
-  const continueToSellerDashboard = async () => {
-    const currentUser = auth?.currentUser ?? firebaseUser;
-    if (!currentUser || action) return;
-    await establishMarketplaceSession(currentUser, false);
   };
 
   const resend = async () => {
@@ -382,14 +372,6 @@ export default function VerifySignupEmailPage() {
       return false;
     };
     try {
-      if (verificationMethod === 'link') {
-        await sendEmailVerification(currentUser);
-        setResendAfter(Date.now() + 60_000);
-        setCode('');
-        setStatusMessage('A new verification link was sent. Check your inbox.');
-        return;
-      }
-
       const idToken = await currentUser.getIdToken();
       let response: Response;
       try {
@@ -405,15 +387,6 @@ export default function VerifySignupEmailPage() {
         return;
       }
 
-      if (response.status === 502 || response.status === 503) {
-        await sendEmailVerification(currentUser);
-        setVerificationMethod('link');
-        setExpiresAt(null);
-        setResendAfter(Date.now() + 60_000);
-        setCode('');
-        setStatusMessage('A Firebase verification link was sent. Check your inbox.');
-        return;
-      }
       if (response.status >= 500) {
         const status = await reconcileSendOutcome();
         if (status) return;
@@ -442,7 +415,7 @@ export default function VerifySignupEmailPage() {
         return;
       }
       const resentState = createResentOtpState(result);
-      setVerificationMethod('code');
+      setHasEverReceivedCode(true);
       setCode(resentState.code);
       setExpiresAt(resentState.expiresAt);
       setResendAfter(resentState.resendAfter);
@@ -501,9 +474,7 @@ export default function VerifySignupEmailPage() {
     <AuthShell
       eyebrow="Almost there"
       title="Verify your email"
-      description={verificationMethod === 'link'
-        ? `Open the Firebase verification link sent to ${email || 'your email'}.`
-        : sendStatus === 'failed'
+      description={sendStatus === 'failed'
           ? `Your account exists, but no verification email was sent${email ? ` to ${email}` : ''}. Request a new code below.`
           : `Enter the six-digit code sent to your email${email ? ` (${email})` : ''}.`}
       alternateHref="/sign-in"
@@ -518,11 +489,9 @@ export default function VerifySignupEmailPage() {
           <p className="text-sm leading-6 text-muted-foreground">
             {emailVerified
               ? 'Agora has confirmed your email address.'
-              : verificationMethod === 'link'
-                ? <>A Firebase verification link was requested for <span className="font-semibold text-foreground">{email || 'your email address'}</span>.</>
-                : <>We sent a six-digit verification code to <span className="font-semibold text-foreground">{email || 'your email address'}</span>.</>}
+              : <>We sent a six-digit verification code to <span className="font-semibold text-foreground">{email || 'your email address'}</span>.</>}
           </p>
-          {!emailVerified && verificationMethod === 'code' && (
+          {!emailVerified && (
             <p className="mt-3 text-xs leading-5 text-muted-foreground" aria-label="Code expiry">
               {expiresAt === null
                 ? 'Codes expire 10 minutes after they are sent.'
@@ -532,12 +501,6 @@ export default function VerifySignupEmailPage() {
             </p>
           )}
         </div>
-
-        {seller && !firebaseUser?.emailVerified && !emailVerified && (
-          <Button type="button" className="h-12 w-full rounded-xl text-sm font-semibold" onClick={() => void continueToSellerDashboard()} disabled={action !== null}>
-            {action === 'session' ? <><LiquidLoader className="mr-2" />Opening Seller Center…</> : 'Continue to Seller Dashboard'}
-          </Button>
-        )}
 
         {emailVerified ? (
           <div className="space-y-3">
@@ -552,7 +515,7 @@ export default function VerifySignupEmailPage() {
               </Button>
             )}
           </div>
-        ) : verificationMethod === 'code' ? (
+        ) : (
           <form onSubmit={(event) => void verifyCode(event)} className="space-y-4" aria-busy={action === 'verifying' || action === 'session'}>
             <fieldset disabled={action !== null || (expiresAt !== null && expirySeconds === 0)} className="space-y-3">
               <legend className="mb-3 text-sm font-medium text-foreground">Email verification code</legend>
@@ -584,10 +547,6 @@ export default function VerifySignupEmailPage() {
               </Button>
             </fieldset>
           </form>
-        ) : (
-          <p role="status" aria-live="polite" className="rounded-xl border border-border bg-card p-4 text-sm leading-6 text-muted-foreground">
-            Open the link, then return here. Agora checks your verified status with the server before starting a secure session.
-          </p>
         )}
 
         {(checkError || errorCode) && (
@@ -610,14 +569,14 @@ export default function VerifySignupEmailPage() {
         {!emailVerified && (
           <>
             <Button type="button" variant="outline" className="h-12 w-full rounded-xl text-sm font-semibold transition-colors motion-reduce:transition-none" onClick={() => void checkVerification()} disabled={action !== null}>
-              {action === 'checking' ? <><LiquidLoader className="mr-2" />Checking email status…</> : verificationMethod === 'link' ? 'I verified my email — check status' : 'Check verification status'}
+              {action === 'checking' ? <><LiquidLoader className="mr-2" />Checking email status…</> : 'Check verification status'}
             </Button>
             <Button type="button" variant="outline" className="h-12 w-full rounded-xl text-sm font-semibold transition-colors motion-reduce:transition-none" onClick={() => void resend()} disabled={action !== null || cooldownSeconds > 0 || verificationOutcomeUnknown}>
               {action === 'resending'
                 ? <><LiquidLoader className="mr-2" />Sending…</>
                 : cooldownSeconds
                   ? `Send another email in ${cooldownSeconds}s`
-                  : verificationMethod === 'link' ? 'Send another verification link' : 'Send a new verification code'}
+                  : 'Send a new verification code'}
             </Button>
           </>
         )}

@@ -8,8 +8,8 @@ export const metadata: Metadata = {
   description: 'Your all-in-one platform for Ghanaian goods and services.',
   manifest: '/manifest.webmanifest',
   icons: {
-    icon: '/agora-logo.svg',
-    shortcut: '/agora-logo.svg',
+    icon: '/agora-logo.png',
+    shortcut: '/agora-logo.png',
     apple: '/agora-logo.png',
   },
 };

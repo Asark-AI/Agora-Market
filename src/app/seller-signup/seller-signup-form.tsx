@@ -27,7 +27,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Progress } from '@/components/ui/progress';
 
 import { useToast } from '@/hooks/use-toast';
-import { useAuth } from '@/hooks/use-auth';
+import { EmailVerificationRequiredError, useAuth } from '@/hooks/use-auth';
 
 import { LiquidLoader } from '@/components/liquid-loader';
 import { Check } from 'lucide-react';
@@ -69,9 +69,7 @@ const formSchema = z.object({
     .optional()
     .or(z.literal('')),
   idUpload: fileSchema,
-  subscriptionPlan: z.enum(['basic', 'premium', 'enterprise'], {
-    required_error: 'You need to select a subscription plan.',
-  }),
+  subscriptionPlan: z.literal('basic'),
 });
 
 // Use zod-inferred type but override file fields to FileList | undefined for stronger TS typing
@@ -82,6 +80,28 @@ type FormValues = z.infer<typeof formSchema> & {
 
 interface SellerSignupFormProps {
   user: User;
+}
+
+function getSellerCreationErrorMessage(error: unknown) {
+  const code = typeof error === 'object' && error !== null && 'code' in error
+    ? String(error.code)
+    : '';
+  if (code === 'permission-denied') {
+    return 'Your email is verified, but Agora rejected the store request. Sign out and back in, then retry. If it persists, contact support. New seller applications start on Basic.';
+  }
+  if (code === 'storage/unauthorized') {
+    return 'Agora could not upload the business logo. Try again without the logo, then add it from your seller settings.';
+  }
+  if (code === 'auth/network-request-failed' || code === 'unavailable' || code === 'deadline-exceeded') {
+    return 'The connection was interrupted while creating the store. Check your application status before retrying.';
+  }
+  if (error instanceof EmailVerificationRequiredError) {
+    return 'Verify your email address, then return here to create your store.';
+  }
+  if (error instanceof Error && error.message === 'Super Admin accounts cannot create seller profiles.') {
+    return 'Sign in with a marketplace account to create a seller profile.';
+  }
+  return 'Could not create your seller profile. Please try again; if the problem continues, contact Agora support.';
 }
 
 const steps = [
@@ -235,7 +255,7 @@ export function SellerSignupForm({ user }: SellerSignupFormProps) {
         ['businessType'],
         ['businessName', 'categoryIds'],
         ['bio', 'address', 'regionId'],
-        ['subscriptionPlan'],
+        [],
       ];
       for (let i = 0; i < stepFields.length; i++) {
         const hasError = stepFields[i].some((field) => Boolean(form.formState.errors[field]));
@@ -312,8 +332,8 @@ export function SellerSignupForm({ user }: SellerSignupFormProps) {
       });
       router.push('/seller/application-status');
     } catch (error) {
-      console.error('Failed to create seller:', error);
-      toast({ variant: 'destructive', title: 'Creation Failed', description: 'Could not create your seller profile.' });
+      if (process.env.NODE_ENV !== 'production') console.error('Failed to create seller:', error);
+      toast({ variant: 'destructive', title: 'Creation Failed', description: getSellerCreationErrorMessage(error) });
     } finally {
       setIsLoading(false);
     }
@@ -584,50 +604,11 @@ export function SellerSignupForm({ user }: SellerSignupFormProps) {
               )}
 
               {currentStep === 3 && (
-                <div className="space-y-6">
-                  <FormField
-                    control={form.control}
-                    name="subscriptionPlan"
-                    render={({ field }) => (
-                      <FormItem className="space-y-3">
-                        <FormLabel>Subscription plan</FormLabel>
-                        <FormControl>
-                          <RadioGroup value={field.value} onValueChange={field.onChange} className="grid gap-4">
-                            <Label htmlFor="basic-plan" className="flex cursor-pointer items-center gap-3 border border-border px-4 py-3 [&:has(:checked)]:border-primary">
-                              <div className="flex items-center justify-between w-full">
-                                <div className="flex items-center gap-4">
-                                  <RadioGroupItem value="basic" id="basic-plan" />
-                                  <span className="font-medium">Basic (Free)</span>
-                                </div>
-                              </div>
-                              <span className="ml-auto text-sm text-muted-foreground">For new sellers</span>
-                            </Label>
-
-                            <Label htmlFor="premium-plan" className="flex cursor-pointer items-center gap-3 border border-border px-4 py-3 [&:has(:checked)]:border-primary">
-                              <div className="flex items-center justify-between w-full">
-                                <div className="flex items-center gap-4">
-                                  <RadioGroupItem value="premium" id="premium-plan" />
-                                  <span className="font-medium">Premium</span>
-                                </div>
-                              </div>
-                              <span className="ml-auto text-sm text-muted-foreground">For growing sellers</span>
-                            </Label>
-
-                            <Label htmlFor="enterprise-plan" className="flex cursor-pointer items-center gap-3 border border-border px-4 py-3 [&:has(:checked)]:border-primary">
-                              <div className="flex items-center justify-between w-full">
-                                <div className="flex items-center gap-4">
-                                  <RadioGroupItem value="enterprise" id="enterprise-plan" />
-                                  <span className="font-medium">Enterprise</span>
-                                </div>
-                              </div>
-                              <span className="ml-auto text-sm text-muted-foreground">For larger businesses</span>
-                            </Label>
-                          </RadioGroup>
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-4">
+                  <p className="font-semibold">Basic (Free)</p>
+                  <p className="text-sm leading-6 text-muted-foreground">
+                    New seller applications start on Basic while they are reviewed. You can upgrade your subscription after your store is approved.
+                  </p>
                 </div>
               )}
             </CardContent>

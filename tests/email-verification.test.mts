@@ -56,6 +56,7 @@ test('invalid, expired, rate-limit, network, and server failures have distinct g
   assert.match(messages[2], /cooldown/i);
   assert.match(messages[3], /connection/i);
   assert.match(messages[4], /not reported as incorrect/i);
+  assert.match(getEmailVerificationErrorMessage('email_otp_not_configured'), /not configured/i);
 });
 
 test('verified backend state after refresh starts only secure-session initialization', async () => {

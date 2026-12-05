@@ -12,11 +12,11 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, useEffect, useRef } from 'react';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { AuthShell } from '@/components/auth-shell';
+import { AuthFormSkeleton } from '@/components/auth-form-skeleton';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { LiquidLoader } from '@/components/liquid-loader';
 import { GoogleMark } from '@/components/google-mark';
 
 const formSchema = z.object({
@@ -53,23 +53,33 @@ export default function SignInPage() {
     if (loading) return;
 
     if (user && !hasRouted.current) {
-      if (firebaseUser && !firebaseUser.emailVerified && !seller) {
-        router.replace(`/sign-up/verify?email=${encodeURIComponent(firebaseUser.email || '')}&send=needed`);
-        hasRouted.current = false;
-        return;
-      }
-
       hasRouted.current = true;
       let active = true;
       const routeUser = async () => {
         let isSuperAdmin = false;
         let secureSessionReady = false;
         try {
-          const token = await firebaseUser?.getIdTokenResult(true);
+          if (!firebaseUser) {
+            throw new Error('Authentication is unavailable.');
+          }
+          await firebaseUser.reload();
+          const token = await firebaseUser.getIdTokenResult(true);
           isSuperAdmin = token?.claims.role === 'super_admin' || token?.claims.superAdmin === true;
           if (isSuperAdmin) {
             await logOut();
             if (active) router.replace('/admin/sign-in');
+            return;
+          }
+          if (!firebaseUser.emailVerified) {
+            try {
+              const response = await fetch('/api/auth/session', { method: 'DELETE' });
+              if (!response.ok) console.error('The unverified session could not be cleared.');
+            } catch (error) {
+              console.error('The unverified session could not be cleared.', error);
+            }
+            if (active) {
+              router.replace(`/sign-up/verify?email=${encodeURIComponent(firebaseUser.email || '')}&send=needed`);
+            }
             return;
           }
           const idToken = await firebaseUser?.getIdToken();
@@ -160,8 +170,20 @@ export default function SignInPage() {
       alternatePrompt="New to Agora?"
       browseHref="/"
     >
-      <Form {...form}>
-        <form method="post" action="/api/auth/sign-in-fallback" noValidate onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4" aria-busy={isFormLoading || isGoogleLoading}>
+      {loading || isFormLoading || isGoogleLoading ? (
+        <AuthFormSkeleton
+          fieldCount={2}
+          socialLogin
+          statusText={
+            loading
+              ? 'Checking your secure session...'
+              : isGoogleLoading
+                ? 'Connecting to Google...'
+                : 'Signing in securely...'
+          }
+        />
+      ) : <Form {...form}>
+        <form method="post" action="/api/auth/sign-in-fallback" noValidate onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4">
             <FormField
               control={form.control}
               name="email"
@@ -215,7 +237,7 @@ export default function SignInPage() {
             />
             {authError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">{authError}</p>}
             <Button type="submit" className="h-14 w-full rounded-xl bg-primary text-base font-semibold text-primary-foreground transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-primary" disabled={isFormLoading || isGoogleLoading}>
-              {isFormLoading ? <><LiquidLoader className="mr-2" />Signing in...</> : <>Sign in <ArrowRight className="ml-2 size-4" /></>}
+              Sign in <ArrowRight className="ml-2 size-4" />
             </Button>
             <div className="relative flex items-center">
               <div className="h-px flex-1 bg-border" />
@@ -223,10 +245,10 @@ export default function SignInPage() {
               <div className="h-px flex-1 bg-border" />
             </div>
             <Button type="button" variant="outline" className="h-14 w-full rounded-xl border-border bg-card text-base font-medium text-foreground hover:border-primary/50 hover:bg-accent hover:text-primary" onClick={handleGoogleSignIn} disabled={isFormLoading || isGoogleLoading}>
-              {isGoogleLoading ? <><LiquidLoader className="mr-2" />Connecting...</> : <><GoogleMark className="mr-3 size-5" />Continue with Google</>}
+              <GoogleMark className="mr-3 size-5" />Continue with Google
             </Button>
         </form>
-      </Form>
+      </Form>}
     </AuthShell>
   );
 }

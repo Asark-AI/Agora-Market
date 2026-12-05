@@ -1,5 +1,6 @@
 ﻿node_modules/
 .next/
+.firebase.local.json
 .env.local
 .env
 *.json
@@ -14,3 +15,4 @@ coverage/
 *.log
 *.tsbuildinfo
 build-log.txt
+.vercel

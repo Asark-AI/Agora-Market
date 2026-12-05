@@ -4,6 +4,7 @@ export type EmailVerificationErrorCode =
   | 'rate_limited'
   | 'network_error'
   | 'server_error'
+  | 'email_otp_not_configured'
   | 'session_error';
 
 export function normalizeEmailOtpInput(value: string) {
@@ -47,6 +48,8 @@ export function getEmailVerificationErrorMessage(
       return 'Your email is verified, but your secure session could not be started. Retry session setup without entering the code again.';
     case 'server_error':
       return 'Agora could not complete this request right now. Your code was not reported as incorrect; check your status or try again later.';
+    case 'email_otp_not_configured':
+      return 'Email verification is not configured right now. Contact Agora Support; verification links are not available.';
     default:
       if (status === 400) return 'The verification code could not be accepted.';
       if (status === 410) return 'That code has expired. Request a new code to continue.';

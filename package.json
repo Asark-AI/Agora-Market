@@ -12,6 +12,8 @@
     "test:solutions-engine": "node --experimental-strip-types --test tests/solutions-engine.test.mts",
     "test:admin-analytics": "node --experimental-strip-types --test tests/admin-analytics.test.mts",
     "test:marketplace-presence": "node --experimental-strip-types --test tests/marketplace-presence.test.mts",
+    "test:app-startup": "node --experimental-strip-types --test tests/app-startup.test.mts",
+    "test:product-search": "node --experimental-strip-types --test tests/product-search.test.mts tests/search-timing.test.mts",
     "test:marketplace-presence-rules": "firebase emulators:exec --only database --project demo-agora-presence-rules \"node --experimental-strip-types --test tests/marketplace-presence-rules.test.mts\"",
     "test:checkout-security": "node --experimental-strip-types --test tests/checkout-security.test.mts tests/trusted-app-origin.test.mts tests/paystack-payment-validation.test.mts tests/payment-environment.test.mts",
     "test:email-otp": "node --experimental-strip-types --test tests/email-otp-crypto.test.mts tests/email-verification.test.mts",
@@ -28,6 +30,9 @@
     "admin:reset": "node ./scripts/grant-super-admin.mjs --reset",
     "admin:reset-password": "node ./scripts/reset-super-admin-password.mjs",
     "admin:list": "node scripts/list-super-admins.mjs",
+    "search:backfill": "node --experimental-strip-types scripts/backfill-product-search.mts",
+    "emulators:local": "node scripts/start-local-firebase-emulators.mjs",
+    "admin:seed-local": "node scripts/seed-local-emulator-admin.mjs",
     "mobile:sync": "npm run build && npx cap sync android",
     "mobile:open": "npx cap open android",
     "mobile:build": "npm run mobile:sync && cd android && gradlew.bat assembleDebug"

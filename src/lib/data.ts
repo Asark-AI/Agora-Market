@@ -1,6 +1,6 @@
 
-import { electronicsCategories } from '@/lib/electronics-catalog';
-export { regions } from '@/lib/regions';
+import { electronicsCategories } from './electronics-catalog.ts';
+export { regions } from './regions.ts';
 
 export const mobileGroupedCategories = [
     // Based on the new Buyer App structure
