@@ -29,6 +29,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { orderContainsProduct } from '@/lib/order-purchase';
+import { hasCompletedMarketplaceEmailOtp } from '@/lib/email-verification';
 import {
   onAuthStateChanged,
   createUserWithEmailAndPassword,
@@ -919,6 +920,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       throw new Error('Super Admin accounts cannot create seller profiles.');
     }
     if (!authUser.emailVerified || tokenResult.claims.email_verified !== true) {
+      throw new EmailVerificationRequiredError(authUser.email || '');
+    }
+    if (!hasCompletedMarketplaceEmailOtp(tokenResult.claims, tokenResult.signInProvider)) {
       throw new EmailVerificationRequiredError(authUser.email || '');
     }
     if (sellerData.subscriptionPlan !== 'basic') {

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   acquireSubmissionLock,
   createResentOtpState,
+  hasCompletedMarketplaceEmailOtp,
   getEmailVerificationErrorMessage,
   normalizeEmailOtpInput,
   restoreVerifiedSession,
@@ -15,6 +16,22 @@ test('pasted and autofilled codes preserve leading zeroes and accept digits only
   assert.equal(normalizeEmailOtpInput('004 821'), '004821');
   assert.equal(normalizeEmailOtpInput('code: 004821'), '004821');
   assert.equal(normalizeEmailOtpInput('1234567'), '123456');
+});
+
+test('marketplace access requires completed OTP when required or signed in with Google', () => {
+  assert.equal(hasCompletedMarketplaceEmailOtp({}), true);
+  assert.equal(hasCompletedMarketplaceEmailOtp({
+    agora_email_otp_required: true,
+    agora_email_otp_verified: false,
+  }), false);
+  assert.equal(hasCompletedMarketplaceEmailOtp({
+    agora_email_otp_required: true,
+    agora_email_otp_verified: true,
+  }), true);
+  assert.equal(hasCompletedMarketplaceEmailOtp({}, 'google.com'), false);
+  assert.equal(hasCompletedMarketplaceEmailOtp({
+    agora_email_otp_verified: true,
+  }, 'google.com'), true);
 });
 
 test('expired, pending, locked, and malformed server challenges remain distinct', () => {

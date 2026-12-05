@@ -166,6 +166,34 @@ test('marketplace profiles stay inaccessible until required email OTP is complet
   await assertSucceeds(getDoc(doc(userDb('user-a'), 'users', 'user-a')));
 });
 
+test('verified email alone cannot create a seller while required OTP is pending', async () => {
+  const pending = environment.authenticatedContext('pending-seller', {
+    email: 'pending@example.test',
+    email_verified: true,
+    firebase: { sign_in_provider: 'password', identities: {} },
+    agora_email_otp_required: true,
+    agora_email_otp_verified: false,
+  }).firestore();
+  const verified = environment.authenticatedContext('verified-seller', {
+    email: 'verified@example.test',
+    email_verified: true,
+    firebase: { sign_in_provider: 'password', identities: {} },
+    agora_email_otp_required: true,
+    agora_email_otp_verified: true,
+  }).firestore();
+
+  await assertFails(setDoc(doc(pending, 'sellers', 'pending-seller'), {
+    userId: 'pending-seller',
+    status: 'pending',
+    subscriptionPlan: 'basic',
+  }));
+  await assertSucceeds(setDoc(doc(verified, 'sellers', 'verified-seller'), {
+    userId: 'verified-seller',
+    status: 'pending',
+    subscriptionPlan: 'basic',
+  }));
+});
+
 test('unverified existing sellers cannot access private seller data or create account records', async () => {
   const db = environment.authenticatedContext('unverified-seller', {
     email: 'seller@example.test',

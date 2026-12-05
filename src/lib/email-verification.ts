@@ -11,6 +11,26 @@ export function normalizeEmailOtpInput(value: string) {
   return value.replace(/\D/g, '').slice(0, 6);
 }
 
+export function hasCompletedMarketplaceEmailOtp(
+  claims: Record<string, unknown>,
+  signInProvider?: string | null,
+) {
+  const firebase = claims.firebase;
+  const identities = firebase && typeof firebase === 'object' && 'identities' in firebase
+    ? firebase.identities
+    : undefined;
+  const hasGoogleIdentity = signInProvider === 'google.com'
+    || Boolean(
+      identities
+      && typeof identities === 'object'
+      && Object.prototype.hasOwnProperty.call(identities, 'google.com'),
+    );
+  const otpVerified = claims.agora_email_otp_verified === true;
+
+  return (!hasGoogleIdentity || otpVerified)
+    && (claims.agora_email_otp_required !== true || otpVerified);
+}
+
 export function secondsUntil(timestamp: number | null, now = Date.now()) {
   if (timestamp === null || !Number.isFinite(timestamp)) return 0;
   return Math.max(0, Math.ceil((timestamp - now) / 1000));

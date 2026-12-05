@@ -87,7 +87,7 @@ function getSellerCreationErrorMessage(error: unknown) {
     ? String(error.code)
     : '';
   if (code === 'permission-denied') {
-    return 'Your email is verified, but Agora rejected the store request. Sign out and back in, then retry. If it persists, contact support. New seller applications start on Basic.';
+    return 'Agora could not authorize the store request. Reopen email verification to refresh your secure session. If the denial continues after verification, contact support.';
   }
   if (code === 'storage/unauthorized') {
     return 'Agora could not upload the business logo. Try again without the logo, then add it from your seller settings.';
@@ -332,6 +332,10 @@ export function SellerSignupForm({ user }: SellerSignupFormProps) {
       });
       router.push('/seller/application-status');
     } catch (error) {
+      if (error instanceof EmailVerificationRequiredError) {
+        router.replace(`/sign-up/verify?email=${encodeURIComponent(error.email)}`);
+        return;
+      }
       if (process.env.NODE_ENV !== 'production') console.error('Failed to create seller:', error);
       toast({ variant: 'destructive', title: 'Creation Failed', description: getSellerCreationErrorMessage(error) });
     } finally {
