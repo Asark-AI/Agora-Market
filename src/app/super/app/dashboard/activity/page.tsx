@@ -45,10 +45,10 @@ export default function ActivityPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex flex-col gap-4 border-b border-white/10 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Admin audit activity</h1>
-          <p className="mt-2 text-sm text-slate-600">Recorded Super Admin actions from Agora&apos;s audit log.</p>
+          <p className="mt-2 text-sm text-slate-400">Recorded Super Admin actions from Agora&apos;s audit log.</p>
         </div>
         <Button type="button" variant="outline" onClick={() => void refresh()} disabled={loading}>
           <RefreshCw className={`mr-2 size-4 ${loading ? 'animate-spin' : ''}`} />
@@ -57,18 +57,18 @@ export default function ActivityPage() {
       </header>
 
       {error ? (
-        <div role="alert" className="flex items-center justify-between gap-4 border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+        <div role="alert" className="flex items-center justify-between gap-4 rounded-xl border border-rose-400/20 bg-rose-950/30 p-4 text-sm text-rose-200">
           <span>{error}</span>
           <Button type="button" variant="outline" onClick={() => void refresh()} disabled={loading}>Retry</Button>
         </div>
       ) : loading ? (
-        <p role="status" className="text-sm text-slate-500">Loading audit records…</p>
+        <p role="status" className="text-sm text-slate-400">Loading audit records…</p>
       ) : records.length === 0 ? (
-        <p className="border border-slate-200 bg-white p-6 text-sm text-slate-600">No admin audit actions have been recorded.</p>
+        <p className="rounded-xl border border-white/10 bg-[#17171a] p-6 text-sm text-slate-400">No admin audit actions have been recorded.</p>
       ) : (
-        <div className="overflow-x-auto border border-slate-200 bg-white">
+        <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#17171a]">
           <table className="w-full min-w-[700px] text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+            <thead className="border-b border-white/10 bg-[#1f1f23] text-xs uppercase tracking-wide text-slate-400">
               <tr>
                 <th className="px-4 py-3 font-medium">Administrator</th>
                 <th className="px-4 py-3 font-medium">Action</th>
@@ -77,7 +77,7 @@ export default function ActivityPage() {
                 <th className="px-4 py-3 font-medium">Recorded</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-white/10">
               {records.map((record) => (
                 <tr key={record.id}>
                   <td className="px-4 py-3">{record.adminEmail || record.adminUid || 'Administrator unavailable'}</td>
@@ -89,7 +89,7 @@ export default function ActivityPage() {
               ))}
             </tbody>
           </table>
-          <p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">Showing up to the 100 most recent recorded admin actions.</p>
+          <p className="border-t border-white/10 px-4 py-3 text-xs text-slate-400">Showing up to the 100 most recent recorded admin actions.</p>
         </div>
       )}
     </div>

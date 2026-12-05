@@ -48,22 +48,22 @@ function formatDate(value: unknown) {
 }
 
 function statusTone(status: string) {
-  if (['active', 'approved', 'resolved'].includes(status)) return 'border-emerald-200 bg-emerald-50 text-emerald-700';
-  if (['pending', 'open', 'under-review'].includes(status)) return 'border-amber-200 bg-amber-50 text-amber-700';
-  if (['suspended', 'rejected', 'closed'].includes(status)) return 'border-rose-200 bg-rose-50 text-rose-700';
-  return 'border-slate-200 bg-slate-50 text-slate-600';
+  if (['active', 'approved', 'resolved'].includes(status)) return 'border-emerald-400/20 bg-emerald-950/40 text-emerald-300';
+  if (['pending', 'open', 'under-review'].includes(status)) return 'border-amber-400/20 bg-amber-950/40 text-amber-200';
+  if (['suspended', 'rejected', 'closed'].includes(status)) return 'border-rose-400/20 bg-rose-950/40 text-rose-300';
+  return 'border-white/10 bg-white/5 text-slate-300';
 }
 
 function StatCard({ label, value, detail, icon: Icon }: { label: string; value: number; detail: string; icon: typeof Users }) {
   return (
-    <Card className="overflow-hidden border-slate-200/80 bg-white shadow-[0_12px_30px_-24px_rgba(15,23,42,0.45)]">
+    <Card className="overflow-hidden border-white/10 bg-[#17171a] shadow-[0_16px_38px_-28px_rgba(0,0,0,0.9)]">
       <CardContent className="relative p-5">
         <div className="absolute right-0 top-0 h-20 w-20 rounded-bl-[32px] bg-amber-300/10" />
         <div className="relative flex items-start justify-between gap-4">
           <div>
-            <p className="text-sm font-medium text-slate-500">{label}</p>
+            <p className="text-sm font-medium text-slate-400">{label}</p>
             <p className="mt-3 font-headline text-3xl font-semibold tracking-tight">{value.toLocaleString()}</p>
-            <p className="mt-2 text-xs text-slate-500">{detail}</p>
+            <p className="mt-2 text-xs text-slate-400">{detail}</p>
           </div>
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-300/10 text-amber-200"><Icon className="h-5 w-5" /></div>
         </div>
@@ -469,126 +469,126 @@ export default function SuperAdminPage() {
               <span className="h-1.5 w-1.5 rounded-full bg-amber-300" /> Live platform view
             </div>
             <h2 className="font-headline text-3xl font-semibold tracking-tight sm:text-4xl">{pageTitle}</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">A clear read on Agora&apos;s marketplace health, seller activity, and items waiting for review.</p>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">A clear read on Agora&apos;s marketplace health, seller activity, and items waiting for review.</p>
           </div>
-          <div className="flex items-center gap-2 text-xs text-slate-500"><CheckCircle2 className="h-4 w-4 text-amber-300" /> Secure super-admin session</div>
+          <div className="flex items-center gap-2 text-xs text-slate-400"><CheckCircle2 className="h-4 w-4 text-amber-300" /> Secure super-admin session</div>
         </section>
 
         {error && (
-          <div className="flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 rounded-2xl border border-rose-400/20 bg-rose-950/30 p-4 text-sm text-rose-200 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3"><AlertTriangle className="h-5 w-5 shrink-0" /><span>{error}</span></div>
-            <Button variant="outline" onClick={() => void refresh()} disabled={dataLoading} className="border-rose-200 bg-white text-rose-700 hover:bg-rose-100"><RefreshCw className="mr-2 h-4 w-4" />Retry</Button>
+            <Button variant="outline" onClick={() => void refresh()} disabled={dataLoading} className="border-rose-400/30 bg-[#17171a] text-rose-300 hover:bg-rose-950/50"><RefreshCw className="mr-2 h-4 w-4" />Retry</Button>
           </div>
         )}
 
-        <section className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_12px_30px_-24px_rgba(15,23,42,0.45)] sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative w-full sm:max-w-md"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><Input value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder={`Search ${view === 'overview' ? 'the admin workspace' : view}...`} className="h-10 border-slate-200 bg-slate-50 pl-9" /></div>
+        <section className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#17171a] p-3 shadow-[0_16px_38px_-28px_rgba(0,0,0,0.9)] sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative w-full sm:max-w-md"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><Input value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder={`Search ${view === 'overview' ? 'the admin workspace' : view}...`} className="h-10 border-white/10 bg-[#101012] pl-9" /></div>
           <Button variant="outline" onClick={() => void refresh()} disabled={dataLoading} className="shrink-0"><RefreshCw className={`mr-2 h-4 w-4 ${dataLoading ? 'animate-spin' : ''}`} />Refresh data</Button>
         </section>
 
         {view !== 'overview' && (
-          <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_16px_35px_-28px_rgba(15,23,42,0.5)]">
-            <div className="flex flex-col gap-4 border-b border-slate-100 px-5 py-5 sm:px-6"><div><p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber-200">Operations workspace</p><h2 className="mt-2 font-headline text-2xl font-semibold capitalize">{view}</h2><p className="mt-1 text-sm text-slate-500">{view === 'solutions' ? 'Manage goal-based shopping templates for the public storefront.' : 'Search and review live marketplace records.'}</p></div>{view === 'users' && <div className="flex flex-wrap items-center justify-between gap-3"><label className="flex items-center gap-2 text-sm text-slate-600"><Checkbox checked={allVisibleUsersSelected ? true : selectedVisibleCount > 0 ? 'indeterminate' : false} onCheckedChange={(checked) => setSelectedUserIds(checked === true ? selectableUserIds : [])} aria-label="Select all visible users" />Select visible users</label><Button type="button" variant="destructive" size="sm" onClick={() => void handleBulkDeleteUsers()} disabled={selectedVisibleCount === 0 || deletingKey === 'users:bulk'}><Trash2 className="mr-2 size-4" />Delete selected ({selectedVisibleCount})</Button></div>}</div>
+          <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#17171a] shadow-[0_16px_38px_-28px_rgba(0,0,0,0.9)]">
+            <div className="flex flex-col gap-4 border-b border-white/10 px-5 py-5 sm:px-6"><div><p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber-200">Operations workspace</p><h2 className="mt-2 font-headline text-2xl font-semibold capitalize">{view}</h2><p className="mt-1 text-sm text-slate-400">{view === 'solutions' ? 'Manage goal-based shopping templates for the public storefront.' : 'Search and review live marketplace records.'}</p></div>{view === 'users' && <div className="flex flex-wrap items-center justify-between gap-3"><label className="flex items-center gap-2 text-sm text-slate-300"><Checkbox checked={allVisibleUsersSelected ? true : selectedVisibleCount > 0 ? 'indeterminate' : false} onCheckedChange={(checked) => setSelectedUserIds(checked === true ? selectableUserIds : [])} aria-label="Select all visible users" />Select visible users</label><Button type="button" variant="destructive" size="sm" onClick={() => void handleBulkDeleteUsers()} disabled={selectedVisibleCount === 0 || deletingKey === 'users:bulk'}><Trash2 className="mr-2 size-4" />Delete selected ({selectedVisibleCount})</Button></div>}</div>
 
             {view === 'solutions' && (
-              <div className="border-b border-slate-100 bg-slate-50 p-5 sm:p-6">
+              <div className="border-b border-white/10 bg-[#1f1f23] p-5 sm:p-6">
                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                   <div className="space-y-2">
-                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Template name</label>
-                    <Input value={solutionDraft.name} onChange={(event) => setSolutionDraft((current) => ({ ...current, name: event.target.value }))} placeholder="Gaming PC" className="border-slate-200" />
+                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Template name</label>
+                    <Input value={solutionDraft.name} onChange={(event) => setSolutionDraft((current) => ({ ...current, name: event.target.value }))} placeholder="Gaming PC" className="border-white/10" />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Slug</label>
-                    <Input value={solutionDraft.slug} onChange={(event) => setSolutionDraft((current) => ({ ...current, slug: event.target.value }))} placeholder="gaming-pc" className="border-slate-200" />
+                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Slug</label>
+                    <Input value={solutionDraft.slug} onChange={(event) => setSolutionDraft((current) => ({ ...current, slug: event.target.value }))} placeholder="gaming-pc" className="border-white/10" />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Category</label>
-                    <Input value={solutionDraft.category} onChange={(event) => setSolutionDraft((current) => ({ ...current, category: event.target.value }))} placeholder="Computing" className="border-slate-200" />
+                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Category</label>
+                    <Input value={solutionDraft.category} onChange={(event) => setSolutionDraft((current) => ({ ...current, category: event.target.value }))} placeholder="Computing" className="border-white/10" />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Status</label>
-                    <select value={solutionDraft.status} onChange={(event) => setSolutionDraft((current) => ({ ...current, status: event.target.value as 'draft' | 'active' | 'archived' }))} className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Status</label>
+                    <select value={solutionDraft.status} onChange={(event) => setSolutionDraft((current) => ({ ...current, status: event.target.value as 'draft' | 'active' | 'archived' }))} className="h-10 w-full rounded-md border border-white/10 bg-[#101012] px-3 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-300">
                       <option value="draft">Draft</option>
                       <option value="active">Active</option>
                       <option value="archived">Archived</option>
                     </select>
                   </div>
                   <div className="space-y-2">
-                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Budget hint (GHS)</label>
-                    <Input value={solutionDraft.budgetHint} onChange={(event) => setSolutionDraft((current) => ({ ...current, budgetHint: event.target.value }))} placeholder="10000" className="border-slate-200" />
+                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Budget hint (GHS)</label>
+                    <Input value={solutionDraft.budgetHint} onChange={(event) => setSolutionDraft((current) => ({ ...current, budgetHint: event.target.value }))} placeholder="10000" className="border-white/10" />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Typical budget minimum (GHS)</label>
-                    <Input type="number" min="0" value={solutionDraft.budgetMin} onChange={(event) => setSolutionDraft((current) => ({ ...current, budgetMin: event.target.value }))} placeholder="5000" className="border-slate-200" />
+                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Typical budget minimum (GHS)</label>
+                    <Input type="number" min="0" value={solutionDraft.budgetMin} onChange={(event) => setSolutionDraft((current) => ({ ...current, budgetMin: event.target.value }))} placeholder="5000" className="border-white/10" />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Typical budget maximum (GHS)</label>
-                    <Input type="number" min="0" value={solutionDraft.budgetMax} onChange={(event) => setSolutionDraft((current) => ({ ...current, budgetMax: event.target.value }))} placeholder="15000" className="border-slate-200" />
+                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Typical budget maximum (GHS)</label>
+                    <Input type="number" min="0" value={solutionDraft.budgetMax} onChange={(event) => setSolutionDraft((current) => ({ ...current, budgetMax: event.target.value }))} placeholder="15000" className="border-white/10" />
                   </div>
                   <div className="space-y-2 md:col-span-2 xl:col-span-3">
-                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Target audience</label>
-                    <Input value={solutionDraft.targetAudience} onChange={(event) => setSolutionDraft((current) => ({ ...current, targetAudience: event.target.value }))} placeholder="First-time PC builders, students, or home offices" className="border-slate-200" />
+                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Target audience</label>
+                    <Input value={solutionDraft.targetAudience} onChange={(event) => setSolutionDraft((current) => ({ ...current, targetAudience: event.target.value }))} placeholder="First-time PC builders, students, or home offices" className="border-white/10" />
                   </div>
                   <div className="space-y-2 md:col-span-2">
-                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Use cases (one per line)</label>
-                    <Textarea value={solutionDraft.useCases} onChange={(event) => setSolutionDraft((current) => ({ ...current, useCases: event.target.value }))} placeholder={'1080p gaming\nSchool and productivity'} className="min-h-[90px] border-slate-200" />
+                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Use cases (one per line)</label>
+                    <Textarea value={solutionDraft.useCases} onChange={(event) => setSolutionDraft((current) => ({ ...current, useCases: event.target.value }))} placeholder={'1080p gaming\nSchool and productivity'} className="min-h-[90px] border-white/10" />
                   </div>
                   <div className="space-y-2 md:col-span-2">
-                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Intended outcomes (one per line)</label>
-                    <Textarea value={solutionDraft.outcomes} onChange={(event) => setSolutionDraft((current) => ({ ...current, outcomes: event.target.value }))} placeholder={'A balanced build within budget\nRoom to upgrade later'} className="min-h-[90px] border-slate-200" />
+                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Intended outcomes (one per line)</label>
+                    <Textarea value={solutionDraft.outcomes} onChange={(event) => setSolutionDraft((current) => ({ ...current, outcomes: event.target.value }))} placeholder={'A balanced build within budget\nRoom to upgrade later'} className="min-h-[90px] border-white/10" />
                   </div>
                   <div className="space-y-2 md:col-span-2 xl:col-span-3">
-                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Image URL</label>
-                    <Input value={solutionDraft.image} onChange={(event) => setSolutionDraft((current) => ({ ...current, image: event.target.value }))} placeholder="https://..." className="border-slate-200" />
+                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Image URL</label>
+                    <Input value={solutionDraft.image} onChange={(event) => setSolutionDraft((current) => ({ ...current, image: event.target.value }))} placeholder="https://..." className="border-white/10" />
                   </div>
                   <div className="space-y-2 md:col-span-2 xl:col-span-3">
-                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Description</label>
-                    <Textarea value={solutionDraft.description} onChange={(event) => setSolutionDraft((current) => ({ ...current, description: event.target.value }))} placeholder="Describe the goal-based shopping flow..." className="min-h-[90px] border-slate-200" />
+                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Description</label>
+                    <Textarea value={solutionDraft.description} onChange={(event) => setSolutionDraft((current) => ({ ...current, description: event.target.value }))} placeholder="Describe the goal-based shopping flow..." className="min-h-[90px] border-white/10" />
                   </div>
                   <div className="space-y-2 md:col-span-2 xl:col-span-3">
-                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Questions (one per line)</label>
-                    <Textarea value={solutionDraft.questions} onChange={(event) => setSolutionDraft((current) => ({ ...current, questions: event.target.value }))} placeholder="What is your budget?" className="min-h-[110px] border-slate-200" />
+                    <label className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Questions (one per line)</label>
+                    <Textarea value={solutionDraft.questions} onChange={(event) => setSolutionDraft((current) => ({ ...current, questions: event.target.value }))} placeholder="What is your budget?" className="min-h-[110px] border-white/10" />
                   </div>
                   <div className="space-y-4 md:col-span-2 xl:col-span-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <h3 className="text-sm font-semibold text-slate-800">Product requirements</h3>
-                        <p className="mt-1 text-xs text-slate-500">Each requirement filters real products by keywords and optional category IDs.</p>
+                        <h3 className="text-sm font-semibold text-slate-100">Product requirements</h3>
+                        <p className="mt-1 text-xs text-slate-400">Each requirement filters real products by keywords and optional category IDs.</p>
                       </div>
                       <Button type="button" variant="outline" onClick={() => setSolutionDraft((current) => ({ ...current, requirements: [...current.requirements, createRequirementDraft()] }))}>Add requirement</Button>
                     </div>
                     {solutionDraft.requirements.length === 0 ? (
-                      <p className="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-5 text-sm text-slate-500">No product requirements yet. Add one to generate marketplace recommendations.</p>
+                      <p className="rounded-lg border border-dashed border-white/20 bg-[#17171a] px-4 py-5 text-sm text-slate-400">No product requirements yet. Add one to generate marketplace recommendations.</p>
                     ) : solutionDraft.requirements.map((requirement, index) => (
-                      <div key={`${requirement.id}-${index}`} className="space-y-4 rounded-lg border border-slate-200 bg-white p-4">
+                      <div key={`${requirement.id}-${index}`} className="space-y-4 rounded-lg border border-white/10 bg-[#17171a] p-4">
                         <div className="flex items-center justify-between gap-3">
-                          <p className="text-sm font-semibold text-slate-800">Requirement {index + 1}</p>
-                          <Button type="button" variant="ghost" size="sm" className="text-rose-700 hover:bg-rose-50" onClick={() => setSolutionDraft((current) => ({ ...current, requirements: current.requirements.filter((_, requirementIndex) => requirementIndex !== index) }))}>Remove</Button>
+                          <p className="text-sm font-semibold text-slate-100">Requirement {index + 1}</p>
+                          <Button type="button" variant="ghost" size="sm" className="text-rose-300 hover:bg-rose-950/40" onClick={() => setSolutionDraft((current) => ({ ...current, requirements: current.requirements.filter((_, requirementIndex) => requirementIndex !== index) }))}>Remove</Button>
                         </div>
                         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                           <div className="space-y-1.5 sm:col-span-2">
-                            <label className="text-xs font-medium text-slate-600">Name</label>
+                            <label className="text-xs font-medium text-slate-300">Name</label>
                             <Input value={requirement.name} onChange={(event) => setSolutionDraft((current) => ({ ...current, requirements: current.requirements.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item) }))} placeholder="Graphics card" />
                           </div>
                           <div className="space-y-1.5">
-                            <label className="text-xs font-medium text-slate-600">Requirement type</label>
-                            <select value={requirement.type} onChange={(event) => setSolutionDraft((current) => ({ ...current, requirements: current.requirements.map((item, itemIndex) => itemIndex === index ? { ...item, type: event.target.value as RequirementDraft['type'] } : item) }))} className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700">
+                            <label className="text-xs font-medium text-slate-300">Requirement type</label>
+                            <select value={requirement.type} onChange={(event) => setSolutionDraft((current) => ({ ...current, requirements: current.requirements.map((item, itemIndex) => itemIndex === index ? { ...item, type: event.target.value as RequirementDraft['type'] } : item) }))} className="h-10 w-full rounded-md border border-white/10 bg-[#101012] px-3 text-sm text-slate-100">
                               <option value="required">Required</option><option value="optional">Optional</option><option value="conditional">Conditional</option>
                             </select>
                           </div>
-                          <label className="flex items-center gap-2 self-end pb-2 text-sm text-slate-700">
+                          <label className="flex items-center gap-2 self-end pb-2 text-sm text-slate-300">
                             <Checkbox checked={requirement.required} onCheckedChange={(checked) => setSolutionDraft((current) => ({ ...current, requirements: current.requirements.map((item, itemIndex) => itemIndex === index ? { ...item, required: checked === true } : item) }))} />Must be included
                           </label>
                           <div className="space-y-1.5 sm:col-span-2 xl:col-span-4">
-                            <label className="text-xs font-medium text-slate-600">Description</label>
+                            <label className="text-xs font-medium text-slate-300">Description</label>
                             <Input value={requirement.description} onChange={(event) => setSolutionDraft((current) => ({ ...current, requirements: current.requirements.map((item, itemIndex) => itemIndex === index ? { ...item, description: event.target.value } : item) }))} placeholder="What this component contributes to the solution" />
                           </div>
-                          <div className="space-y-1.5"><label className="text-xs font-medium text-slate-600">Minimum quantity</label><Input type="number" min="0" step="1" value={requirement.minQuantity} onChange={(event) => setSolutionDraft((current) => ({ ...current, requirements: current.requirements.map((item, itemIndex) => itemIndex === index ? { ...item, minQuantity: event.target.value } : item) }))} /></div>
-                          <div className="space-y-1.5"><label className="text-xs font-medium text-slate-600">Suggested quantity</label><Input type="number" min="0" step="1" value={requirement.quantity} onChange={(event) => setSolutionDraft((current) => ({ ...current, requirements: current.requirements.map((item, itemIndex) => itemIndex === index ? { ...item, quantity: event.target.value } : item) }))} /></div>
-                          <div className="space-y-1.5"><label className="text-xs font-medium text-slate-600">Maximum quantity (optional)</label><Input type="number" min="0" step="1" value={requirement.maxQuantity} onChange={(event) => setSolutionDraft((current) => ({ ...current, requirements: current.requirements.map((item, itemIndex) => itemIndex === index ? { ...item, maxQuantity: event.target.value } : item) }))} placeholder="No limit" /></div>
-                          <div className="space-y-1.5"><label className="text-xs font-medium text-slate-600">Keywords (comma-separated)</label><Input value={requirement.keywords} onChange={(event) => setSolutionDraft((current) => ({ ...current, requirements: current.requirements.map((item, itemIndex) => itemIndex === index ? { ...item, keywords: event.target.value } : item) }))} placeholder="gpu, graphics card" /></div>
-                          <div className="space-y-1.5 sm:col-span-2"><label className="text-xs font-medium text-slate-600">Category IDs (comma-separated)</label><Input value={requirement.categoryIds} onChange={(event) => setSolutionDraft((current) => ({ ...current, requirements: current.requirements.map((item, itemIndex) => itemIndex === index ? { ...item, categoryIds: event.target.value } : item) }))} placeholder="electronics-hardware" /></div>
-                          <div className="space-y-1.5 sm:col-span-2"><label className="text-xs font-medium text-slate-600">Selection notes (one per line)</label><Textarea value={requirement.notes} onChange={(event) => setSolutionDraft((current) => ({ ...current, requirements: current.requirements.map((item, itemIndex) => itemIndex === index ? { ...item, notes: event.target.value } : item) }))} placeholder="Compatibility details or buyer guidance" className="min-h-[72px]" /></div>
+                          <div className="space-y-1.5"><label className="text-xs font-medium text-slate-300">Minimum quantity</label><Input type="number" min="0" step="1" value={requirement.minQuantity} onChange={(event) => setSolutionDraft((current) => ({ ...current, requirements: current.requirements.map((item, itemIndex) => itemIndex === index ? { ...item, minQuantity: event.target.value } : item) }))} /></div>
+                          <div className="space-y-1.5"><label className="text-xs font-medium text-slate-300">Suggested quantity</label><Input type="number" min="0" step="1" value={requirement.quantity} onChange={(event) => setSolutionDraft((current) => ({ ...current, requirements: current.requirements.map((item, itemIndex) => itemIndex === index ? { ...item, quantity: event.target.value } : item) }))} /></div>
+                          <div className="space-y-1.5"><label className="text-xs font-medium text-slate-300">Maximum quantity (optional)</label><Input type="number" min="0" step="1" value={requirement.maxQuantity} onChange={(event) => setSolutionDraft((current) => ({ ...current, requirements: current.requirements.map((item, itemIndex) => itemIndex === index ? { ...item, maxQuantity: event.target.value } : item) }))} placeholder="No limit" /></div>
+                          <div className="space-y-1.5"><label className="text-xs font-medium text-slate-300">Keywords (comma-separated)</label><Input value={requirement.keywords} onChange={(event) => setSolutionDraft((current) => ({ ...current, requirements: current.requirements.map((item, itemIndex) => itemIndex === index ? { ...item, keywords: event.target.value } : item) }))} placeholder="gpu, graphics card" /></div>
+                          <div className="space-y-1.5 sm:col-span-2"><label className="text-xs font-medium text-slate-300">Category IDs (comma-separated)</label><Input value={requirement.categoryIds} onChange={(event) => setSolutionDraft((current) => ({ ...current, requirements: current.requirements.map((item, itemIndex) => itemIndex === index ? { ...item, categoryIds: event.target.value } : item) }))} placeholder="electronics-hardware" /></div>
+                          <div className="space-y-1.5 sm:col-span-2"><label className="text-xs font-medium text-slate-300">Selection notes (one per line)</label><Textarea value={requirement.notes} onChange={(event) => setSolutionDraft((current) => ({ ...current, requirements: current.requirements.map((item, itemIndex) => itemIndex === index ? { ...item, notes: event.target.value } : item) }))} placeholder="Compatibility details or buyer guidance" className="min-h-[72px]" /></div>
                         </div>
                       </div>
                     ))}
@@ -607,7 +607,7 @@ export default function SuperAdminPage() {
               </div>
             )}
 
-            {dataLoading ? <div className="space-y-3 p-6">{Array.from({ length: 5 }).map((_, index) => <Skeleton key={index} className="h-14 w-full" />)}</div> : error ? <div role="status" className="p-12 text-center text-sm text-rose-700">Records are unavailable until the data request succeeds.</div> : focusedRecords.length === 0 ? <div className="p-12 text-center text-sm text-slate-500">No matching {view} records found.</div> : <div className="divide-y divide-slate-100">{focusedRecords.map((record) => {
+            {dataLoading ? <div className="space-y-3 p-6">{Array.from({ length: 5 }).map((_, index) => <Skeleton key={index} className="h-14 w-full" />)}</div> : error ? <div role="status" className="p-12 text-center text-sm text-rose-300">Records are unavailable until the data request succeeds.</div> : focusedRecords.length === 0 ? <div className="p-12 text-center text-sm text-slate-400">No matching {view} records found.</div> : <div className="divide-y divide-white/10">{focusedRecords.map((record) => {
               const recordWithMeta = record as Record<string, unknown> & { createdAt?: unknown };
               const solutionRecord = view === 'solutions' ? record as AdminRecord & { category?: string; status?: string } : null;
               return (
@@ -616,7 +616,7 @@ export default function SuperAdminPage() {
                     {view === 'users' && record.id !== user.id && <Checkbox checked={selectedUserIds.includes(record.id)} onCheckedChange={(checked) => setSelectedUserIds((current) => checked === true ? [...new Set([...current, record.id])] : current.filter((id) => id !== record.id))} aria-label={`Select ${getRecordName(record, 'user')}`} disabled={deletingKey === 'users:bulk'} />}
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold">{getRecordName(record, 'Unnamed record')}{view === 'users' && record.id === user.id && <span className="ml-2 text-xs font-medium text-amber-200">You</span>}</p>
-                      <p className="mt-1 truncate text-xs text-slate-500">{view === 'solutions' ? `${String(solutionRecord?.category || 'Computing')} · ${solutionRecord?.status || 'draft'}` : `${getStatus(record)} · ${formatDate(recordWithMeta.createdAt)}`}</p>
+                      <p className="mt-1 truncate text-xs text-slate-400">{view === 'solutions' ? `${String(solutionRecord?.category || 'Computing')} · ${solutionRecord?.status || 'draft'}` : `${getStatus(record)} · ${formatDate(recordWithMeta.createdAt)}`}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
@@ -656,20 +656,20 @@ export default function SuperAdminPage() {
         </section>
 
         <section className={`${view === 'overview' && hasLoadedData ? '' : 'hidden'} grid gap-5 xl:grid-cols-[1.35fr_1fr]`}>
-          <Card className="border-slate-200/80 bg-white shadow-[0_16px_35px_-28px_rgba(15,23,42,0.5)]">
-            <CardHeader className="flex-row items-center justify-between space-y-0 border-b border-slate-100 px-5 py-5 sm:px-6">
-              <div><CardTitle className="font-headline text-xl">Seller network</CardTitle><p className="mt-1 text-sm text-slate-500">Seller profiles currently connected to Agora.</p></div>
+          <Card className="border-white/10 bg-[#17171a] shadow-[0_16px_38px_-28px_rgba(0,0,0,0.9)]">
+            <CardHeader className="flex-row items-center justify-between space-y-0 border-b border-white/10 px-5 py-5 sm:px-6">
+              <div><CardTitle className="font-headline text-xl">Seller network</CardTitle><p className="mt-1 text-sm text-slate-400">Seller profiles currently connected to Agora.</p></div>
               <Button asChild variant="ghost" size="sm" className="text-amber-200"><Link href="/super/app/dashboard?view=sellers">View all <ArrowUpRight className="ml-1 h-4 w-4" /></Link></Button>
             </CardHeader>
             <CardContent className="p-0">
-              {initialOverviewLoading ? <div className="space-y-4 p-6">{Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-12 w-full" />)}</div> : recentSellers.length === 0 ? <div className="p-10 text-center text-sm text-slate-500">No seller profiles have been created yet.</div> : (
-                <div className="divide-y divide-slate-100">{recentSellers.map((seller) => (
+              {initialOverviewLoading ? <div className="space-y-4 p-6">{Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-12 w-full" />)}</div> : recentSellers.length === 0 ? <div className="p-10 text-center text-sm text-slate-400">No seller profiles have been created yet.</div> : (
+                <div className="divide-y divide-white/10">{recentSellers.map((seller) => (
                   <div key={seller.id} className="flex items-center justify-between gap-4 px-5 py-4 sm:px-6">
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-300/10 text-sm font-bold text-amber-200">{seller.name.charAt(0).toUpperCase()}</div>
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold">{seller.name}</p>
-                        <p className="truncate text-xs text-slate-500">{seller.businessType} · {seller.regionId || 'Region not set'}</p>
+                        <p className="truncate text-xs text-slate-400">{seller.businessType} · {seller.regionId || 'Region not set'}</p>
                       </div>
                     </div>
                     <div className="text-right">
@@ -682,21 +682,21 @@ export default function SuperAdminPage() {
             </CardContent>
           </Card>
 
-          <Card className="border-slate-200/80 bg-white shadow-[0_16px_35px_-28px_rgba(15,23,42,0.5)]">
-            <CardHeader className="border-b border-slate-100 px-5 py-5 sm:px-6"><CardTitle className="font-headline text-xl">Review queue</CardTitle><p className="mt-1 text-sm text-slate-500">Applications and platform reports.</p></CardHeader>
-            <CardContent className="p-0">{initialOverviewLoading ? <div className="space-y-4 p-6">{Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-12 w-full" />)}</div> : recentApplications.length === 0 ? <div className="p-10 text-center text-sm text-slate-500">Your review queue is clear.</div> : <div className="divide-y divide-slate-100">{recentApplications.map((application) => <div key={application.id} className="flex items-center justify-between gap-3 px-5 py-4 sm:px-6"><div className="min-w-0"><p className="truncate text-sm font-semibold">{getRecordName(application, 'Seller application')}</p><p className="mt-1 text-xs text-slate-500">Seller application · {formatDate(application.createdAt)}</p></div><Badge variant="outline" className={statusTone(getStatus(application))}>{getStatus(application)}</Badge></div>)}</div>}</CardContent>
+          <Card className="border-white/10 bg-[#17171a] shadow-[0_16px_38px_-28px_rgba(0,0,0,0.9)]">
+            <CardHeader className="border-b border-white/10 px-5 py-5 sm:px-6"><CardTitle className="font-headline text-xl">Review queue</CardTitle><p className="mt-1 text-sm text-slate-400">Applications and platform reports.</p></CardHeader>
+            <CardContent className="p-0">{initialOverviewLoading ? <div className="space-y-4 p-6">{Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-12 w-full" />)}</div> : recentApplications.length === 0 ? <div className="p-10 text-center text-sm text-slate-400">Your review queue is clear.</div> : <div className="divide-y divide-white/10">{recentApplications.map((application) => <div key={application.id} className="flex items-center justify-between gap-3 px-5 py-4 sm:px-6"><div className="min-w-0"><p className="truncate text-sm font-semibold">{getRecordName(application, 'Seller application')}</p><p className="mt-1 text-xs text-slate-400">Seller application · {formatDate(application.createdAt)}</p></div><Badge variant="outline" className={statusTone(getStatus(application))}>{getStatus(application)}</Badge></div>)}</div>}</CardContent>
           </Card>
         </section>
 
         <section className={`${view === 'overview' && hasLoadedData ? '' : 'hidden'} grid gap-5 xl:grid-cols-2`}>
-          <Card className="border-slate-200/80 bg-white shadow-[0_16px_35px_-28px_rgba(15,23,42,0.5)]">
-            <CardHeader className="flex-row items-center justify-between gap-3 border-b border-slate-100 px-5 py-5 sm:px-6"><div><CardTitle className="font-headline text-xl">Buyer profiles</CardTitle><p className="mt-1 text-sm text-slate-500">Registered marketplace accounts.</p></div><Button asChild variant="ghost" size="sm" className="shrink-0 text-amber-200"><Link href="/super/app/dashboard?view=users">View all <ArrowUpRight className="ml-1 h-4 w-4" /></Link></Button></CardHeader>
-            <CardContent className="p-0">{recentUsers.length === 0 ? <div className="p-10 text-center text-sm text-slate-500">No user profiles found.</div> : <div className="divide-y divide-slate-100">{recentUsers.map((account) => <div key={account.id} className="flex items-center justify-between gap-3 px-5 py-4 sm:px-6"><div className="min-w-0"><p className="truncate text-sm font-semibold">{account.name || 'Unnamed user'}</p><p className="truncate text-xs text-slate-500">{account.email} · {account.role}</p></div><Button type="button" variant="ghost" size="icon" className="shrink-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700" aria-label={`Delete ${account.name || 'user'}`} disabled={deletingKey === `user:${account.id}`} onClick={() => handleDeleteUser(account.id, account.name || account.email)}><Trash2 className="h-4 w-4" /></Button></div>)}</div>}</CardContent>
+          <Card className="border-white/10 bg-[#17171a] shadow-[0_16px_38px_-28px_rgba(0,0,0,0.9)]">
+            <CardHeader className="flex-row items-center justify-between gap-3 border-b border-white/10 px-5 py-5 sm:px-6"><div><CardTitle className="font-headline text-xl">Buyer profiles</CardTitle><p className="mt-1 text-sm text-slate-400">Registered marketplace accounts.</p></div><Button asChild variant="ghost" size="sm" className="shrink-0 text-amber-200"><Link href="/super/app/dashboard?view=users">View all <ArrowUpRight className="ml-1 h-4 w-4" /></Link></Button></CardHeader>
+            <CardContent className="p-0">{recentUsers.length === 0 ? <div className="p-10 text-center text-sm text-slate-400">No user profiles found.</div> : <div className="divide-y divide-white/10">{recentUsers.map((account) => <div key={account.id} className="flex items-center justify-between gap-3 px-5 py-4 sm:px-6"><div className="min-w-0"><p className="truncate text-sm font-semibold">{account.name || 'Unnamed user'}</p><p className="truncate text-xs text-slate-400">{account.email} · {account.role}</p></div><Button type="button" variant="ghost" size="icon" className="shrink-0 text-rose-300 hover:bg-rose-950/40 hover:text-rose-200" aria-label={`Delete ${account.name || 'user'}`} disabled={deletingKey === `user:${account.id}`} onClick={() => handleDeleteUser(account.id, account.name || account.email)}><Trash2 className="h-4 w-4" /></Button></div>)}</div>}</CardContent>
           </Card>
 
-          <Card className="border-slate-200/80 bg-white shadow-[0_16px_35px_-28px_rgba(15,23,42,0.5)]">
-            <CardHeader className="border-b border-slate-100 px-5 py-5 sm:px-6"><CardTitle className="font-headline text-xl">Product catalog</CardTitle><p className="mt-1 text-sm text-slate-500">Remove listings that violate marketplace standards.</p></CardHeader>
-            <CardContent className="p-0">{recentProducts.length === 0 ? <div className="p-10 text-center text-sm text-slate-500">No product listings found.</div> : <div className="divide-y divide-slate-100">{recentProducts.map((product) => <div key={`${product.sellerId}:${product.id}`} className="flex items-center justify-between gap-3 px-5 py-4 sm:px-6"><div className="min-w-0"><p className="truncate text-sm font-semibold">{getRecordName(product, 'Unnamed product')}</p><p className="truncate text-xs text-slate-500">{String(product.sellerName || 'Unknown seller')} · {typeof product.price === 'number' ? `₵${product.price.toFixed(2)}` : 'Price unavailable'}</p></div><Button type="button" variant="ghost" size="icon" className="shrink-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700" aria-label={`Delete ${getRecordName(product, 'product')}`} disabled={deletingKey === `product:${product.id}`} onClick={() => handleDeleteProduct(product)}><Trash2 className="h-4 w-4" /></Button></div>)}</div>}</CardContent>
+          <Card className="border-white/10 bg-[#17171a] shadow-[0_16px_38px_-28px_rgba(0,0,0,0.9)]">
+            <CardHeader className="border-b border-white/10 px-5 py-5 sm:px-6"><CardTitle className="font-headline text-xl">Product catalog</CardTitle><p className="mt-1 text-sm text-slate-400">Remove listings that violate marketplace standards.</p></CardHeader>
+            <CardContent className="p-0">{recentProducts.length === 0 ? <div className="p-10 text-center text-sm text-slate-400">No product listings found.</div> : <div className="divide-y divide-white/10">{recentProducts.map((product) => <div key={`${product.sellerId}:${product.id}`} className="flex items-center justify-between gap-3 px-5 py-4 sm:px-6"><div className="min-w-0"><p className="truncate text-sm font-semibold">{getRecordName(product, 'Unnamed product')}</p><p className="truncate text-xs text-slate-400">{String(product.sellerName || 'Unknown seller')} · {typeof product.price === 'number' ? `₵${product.price.toFixed(2)}` : 'Price unavailable'}</p></div><Button type="button" variant="ghost" size="icon" className="shrink-0 text-rose-300 hover:bg-rose-950/40 hover:text-rose-200" aria-label={`Delete ${getRecordName(product, 'product')}`} disabled={deletingKey === `product:${product.id}`} onClick={() => handleDeleteProduct(product)}><Trash2 className="h-4 w-4" /></Button></div>)}</div>}</CardContent>
           </Card>
         </section>
       </div>
