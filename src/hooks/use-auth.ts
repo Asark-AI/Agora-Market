@@ -100,7 +100,7 @@ export interface AuthState extends PublicAuthState {
 }
 
 const UPLOAD_IDLE_TIMEOUT_MS = 120_000;
-const STARTUP_TIMEOUT_MS = 30_000;
+const STARTUP_TIMEOUT_MS = 15_000;
 const SEARCH_INDEX_PAGE_SIZE = 300;
 const isSuperAdminClaims = (claims: Record<string, unknown>) => (
   claims.role === 'super_admin' || claims.superAdmin === true

@@ -4,6 +4,7 @@ import {
   advanceStartup,
   failStartup,
   INITIAL_STARTUP_PROGRESS,
+  shouldShowGlobalStartupSplash,
   startupMessage,
 } from '../src/lib/app-startup.ts';
 import {
@@ -72,6 +73,17 @@ test('retry starts a new attempt from zero and stage messages remain contextual'
   assert.equal(retry.startupProgress, 20);
   assert.equal(startupMessage('connecting'), 'Connecting to Agora...');
   assert.equal(startupMessage('restoring'), 'Restoring your session...');
+});
+
+test('global startup splash is limited to authenticated routes', () => {
+  assert.equal(shouldShowGlobalStartupSplash('/'), false);
+  assert.equal(shouldShowGlobalStartupSplash('/search'), false);
+  assert.equal(shouldShowGlobalStartupSplash('/sign-in'), false);
+  assert.equal(shouldShowGlobalStartupSplash('/profile'), true);
+  assert.equal(shouldShowGlobalStartupSplash('/dashboard/orders'), true);
+  assert.equal(shouldShowGlobalStartupSplash('/super/app/dashboard/analytics'), true);
+  assert.equal(shouldShowGlobalStartupSplash('/rider'), false);
+  assert.equal(shouldShowGlobalStartupSplash('/rider/demo'), false);
 });
 
 test('Firebase initialization failures expose safe structured messages', () => {

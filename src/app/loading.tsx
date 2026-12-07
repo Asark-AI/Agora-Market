@@ -3,8 +3,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 export default function Loading() {
   return (
-    <main className="min-h-screen bg-[#0B0D0F] px-3 pb-8 pt-4 sm:px-4" aria-busy="true" aria-label="Loading Agora">
-      <div className="mx-auto max-w-7xl">
+    <main className="min-h-screen bg-[#0B0D0F] px-3 pb-8 pt-4 sm:px-4" aria-busy="true">
+      <p className="sr-only" role="status" aria-live="polite">
+        Loading Agora
+      </p>
+      <div aria-hidden="true" className="mx-auto max-w-7xl">
         <div className="mb-4 flex items-center gap-3">
           <Skeleton className="h-10 w-10 rounded-2xl border border-[#D4A72C]/30 bg-[#D4A72C]/10" />
           <div className="space-y-2">
@@ -14,9 +17,7 @@ export default function Loading() {
         </div>
 
         <div className="mb-4 rounded-full border border-[#2a2f34] bg-[#101316] p-2">
-          <div className="flex gap-2 overflow-hidden">
-            <CategoryNavigationSkeleton />
-          </div>
+          <CategoryNavigationSkeleton />
         </div>
 
         <div className="mb-4 flex items-center justify-between gap-3">

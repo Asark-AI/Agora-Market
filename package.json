@@ -13,7 +13,7 @@
     "test:admin-analytics": "node --experimental-strip-types --test tests/admin-analytics.test.mts",
     "test:marketplace-presence": "node --experimental-strip-types --test tests/marketplace-presence.test.mts",
     "test:app-startup": "node --experimental-strip-types --test tests/app-startup.test.mts",
-    "test:product-search": "node --experimental-strip-types --test tests/product-search.test.mts tests/search-timing.test.mts",
+    "test:product-search": "node --experimental-strip-types --test tests/product-search.test.mts tests/search-timing.test.mts tests/search-request.test.mts",
     "test:marketplace-presence-rules": "firebase emulators:exec --only database --project demo-agora-presence-rules \"node --experimental-strip-types --test tests/marketplace-presence-rules.test.mts\"",
     "test:checkout-security": "node --experimental-strip-types --test tests/checkout-security.test.mts tests/trusted-app-origin.test.mts tests/paystack-payment-validation.test.mts tests/payment-environment.test.mts",
     "test:email-otp": "node --experimental-strip-types --test tests/email-otp-crypto.test.mts tests/email-verification.test.mts",

@@ -12,6 +12,7 @@ import { MarketplacePresence } from '@/components/marketplace-presence';
 import { AppSplash } from '@/components/app-splash';
 import { Toaster } from '@/components/ui/toaster';
 import { usePathname, useRouter } from 'next/navigation';
+import { shouldShowGlobalStartupSplash } from '@/lib/app-startup';
 
 export function ClientLayoutWrapper({ children }: { children: React.ReactNode }) {
     const init = useAuthStore(state => state.init);
@@ -22,6 +23,7 @@ export function ClientLayoutWrapper({ children }: { children: React.ReactNode })
     const firebaseUser = useAuthStore(state => state.firebaseUser);
     const router = useRouter();
     const pathname = usePathname();
+    const showStartupSplash = shouldShowGlobalStartupSplash(pathname || '/');
     const [splashDismissed, setSplashDismissed] = useState(false);
 
     useEffect(() => {
@@ -64,7 +66,7 @@ export function ClientLayoutWrapper({ children }: { children: React.ReactNode })
 
     return (
         <>
-            {!splashDismissed && (
+            {showStartupSplash && !splashDismissed && (
                 <AppSplash ready={initialized && !startupError} onDismiss={() => setSplashDismissed(true)} />
             )}
             {isLoading && <PageLoader overlay />}

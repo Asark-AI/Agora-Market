@@ -40,33 +40,38 @@ export function CategoryNavigationSkeleton() {
 
 export function ProductDetailsSkeleton() {
   return (
-    <div className="space-y-5" aria-busy="true" aria-label="Loading product details">
-      <div className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr] lg:gap-8">
-        <div className="-mx-3 space-y-0 sm:-mx-4 lg:mx-0">
-          <Skeleton className="aspect-square w-full rounded-none border-0 bg-[#171B1F]" />
-          <div className="flex gap-2 overflow-hidden px-3 py-2 sm:px-4 lg:px-0">
-            <Skeleton className="size-14 shrink-0 rounded-xl border border-[#2a2f34] bg-[#171B1F]" />
-            <Skeleton className="size-14 shrink-0 rounded-xl border border-[#2a2f34] bg-[#171B1F]" />
-            <Skeleton className="size-14 shrink-0 rounded-xl border border-[#2a2f34] bg-[#171B1F]" />
+    <>
+      <p className="sr-only" role="status" aria-live="polite">
+        Loading product details
+      </p>
+      <div className="space-y-5" aria-busy="true" aria-hidden="true">
+        <div className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr] lg:gap-8">
+          <div className="-mx-3 space-y-0 sm:-mx-4 lg:mx-0">
+            <Skeleton className="aspect-square w-full rounded-none border-0 bg-[#171B1F]" />
+            <div className="flex gap-2 overflow-hidden px-3 py-2 sm:px-4 lg:px-0">
+              <Skeleton className="size-14 shrink-0 rounded-xl border border-[#2a2f34] bg-[#171B1F]" />
+              <Skeleton className="size-14 shrink-0 rounded-xl border border-[#2a2f34] bg-[#171B1F]" />
+              <Skeleton className="size-14 shrink-0 rounded-xl border border-[#2a2f34] bg-[#171B1F]" />
+            </div>
+            <div className="flex h-10 items-center gap-3 border-y border-[#1d2227] px-3 sm:px-4 lg:px-0"><Skeleton className="h-3 w-32 bg-[#2a2f34]" /><Skeleton className="h-3 w-28 bg-[#2a2f34]" /></div>
           </div>
-          <div className="flex h-10 items-center gap-3 border-y border-[#1d2227] px-3 sm:px-4 lg:px-0"><Skeleton className="h-3 w-32 bg-[#2a2f34]" /><Skeleton className="h-3 w-28 bg-[#2a2f34]" /></div>
+
+          <div className="space-y-3">
+            <Skeleton className="h-3 w-24 bg-[#2a2f34]" />
+            <Skeleton className="h-6 w-4/5 bg-[#2a2f34]" />
+            <Skeleton className="h-4 w-2/5 bg-[#2a2f34]" />
+            <div className="space-y-2 border-y border-[#1d2227] py-3"><Skeleton className="h-8 w-40 bg-[#2a2f34]" /><Skeleton className="h-3 w-32 bg-[#2a2f34]" /></div>
+            <div className="flex items-center justify-between"><Skeleton className="h-9 w-28 bg-[#D4A72C]/20" /><Skeleton className="h-3 w-24 bg-[#2a2f34]" /></div>
+          </div>
         </div>
 
-        <div className="space-y-3">
-          <Skeleton className="h-3 w-24 bg-[#2a2f34]" />
-          <Skeleton className="h-6 w-4/5 bg-[#2a2f34]" />
-          <Skeleton className="h-4 w-2/5 bg-[#2a2f34]" />
-          <div className="space-y-2 border-y border-[#1d2227] py-3"><Skeleton className="h-8 w-40 bg-[#2a2f34]" /><Skeleton className="h-3 w-32 bg-[#2a2f34]" /></div>
-          <div className="flex items-center justify-between"><Skeleton className="h-9 w-28 bg-[#D4A72C]/20" /><Skeleton className="h-3 w-24 bg-[#2a2f34]" /></div>
+        <div className="space-y-4">
+          <div className="flex h-12 items-center justify-between border-y border-[#1d2227]"><Skeleton className="h-4 w-48 bg-[#2a2f34]" /><Skeleton className="h-4 w-20 bg-[#2a2f34]" /></div>
+          <Skeleton className="h-5 w-28 bg-[#2a2f34]" />
+          <Skeleton className="h-24 w-full rounded-2xl border border-[#2a2f34] bg-[#171B1F]" />
         </div>
       </div>
-
-      <div className="space-y-4">
-        <div className="flex h-12 items-center justify-between border-y border-[#1d2227]"><Skeleton className="h-4 w-48 bg-[#2a2f34]" /><Skeleton className="h-4 w-20 bg-[#2a2f34]" /></div>
-        <Skeleton className="h-5 w-28 bg-[#2a2f34]" />
-        <Skeleton className="h-24 w-full rounded-2xl border border-[#2a2f34] bg-[#171B1F]" />
-      </div>
-    </div>
+    </>
   );
 }
 

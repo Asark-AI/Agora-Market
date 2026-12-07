@@ -25,6 +25,18 @@ export const INITIAL_STARTUP_PROGRESS: StartupProgressState = {
   startupErrorCode: null,
 };
 
+const STARTUP_GATED_ROUTES = [
+  '/profile',
+  '/seller-signup',
+  '/dashboard',
+  '/super/app/dashboard',
+  '/admin/mfa-setup',
+];
+
+export function shouldShowGlobalStartupSplash(pathname: string) {
+  return STARTUP_GATED_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
+}
+
 const MILESTONE_PROGRESS: Record<StartupMilestone, number> = {
   'firebase-ready': 20,
   'auth-listener-ready': 35,

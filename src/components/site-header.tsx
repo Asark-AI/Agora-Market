@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { createDebouncedTask, DEFAULT_SEARCH_DEBOUNCE_MS } from '@/lib/search-timing';
+import { fetchSearchPayload } from '@/lib/search-request';
 
 const navLinks = [
   { href: '/search', label: 'Explore' },
@@ -105,12 +106,10 @@ export function SiteHeader() {
       setSuggestionsLoading(true);
       setSuggestionsError('');
       try {
-        const response = await fetch(`/api/search?type=suggest&q=${encodeURIComponent(query)}`, {
-          cache: 'no-store',
-          signal: controller.signal,
-          headers: { Accept: 'application/json' },
-        });
-        const payload: unknown = await response.json();
+        const { response, payload } = await fetchSearchPayload(
+          `/api/search?type=suggest&q=${encodeURIComponent(query)}`,
+          controller.signal,
+        );
         if (!response.ok) {
           const message = payload && typeof payload === 'object' && 'error' in payload && typeof payload.error === 'string'
             ? payload.error
@@ -182,10 +181,10 @@ export function SiteHeader() {
     setSuggestionsOpen(true);
     if (!popularSearchRequested.current) {
       popularSearchRequested.current = true;
-      void fetch('/api/search?type=popular', { cache: 'no-store', headers: { Accept: 'application/json' } })
-        .then(async (response) => {
+      const controller = new AbortController();
+      void fetchSearchPayload('/api/search?type=popular', controller.signal)
+        .then(({ response, payload }) => {
           if (!response.ok) throw new Error('Popular searches could not be loaded.');
-          const payload: unknown = await response.json();
           if (payload && typeof payload === 'object' && 'terms' in payload && Array.isArray(payload.terms)) {
             setPopularSearches(payload.terms.filter((term): term is string => typeof term === 'string').slice(0, 5));
             return;

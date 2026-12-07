@@ -48,7 +48,7 @@ export default async function PublicHomePage() {
         </div>
 
         <section className="agora-panel mt-4 overflow-hidden rounded-[28px] p-4 sm:p-6 lg:p-7" aria-labelledby="solutions-title">
-          <div className="grid gap-5 lg:grid-cols-[1.4fr_0.6fr] lg:items-center">
+          <div className="max-w-3xl">
             <div>
               <span className="agora-pill">Premium marketplace</span>
               <h1 id="solutions-title" className="mt-4 max-w-xl text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-5xl">
@@ -68,28 +68,6 @@ export default async function PublicHomePage() {
               <div className="mt-6 flex flex-wrap items-center gap-4 text-xs text-[#B7BCC3]">
                 <span className="inline-flex items-center gap-2"><Sparkles className="size-3.5 text-[#D4A72C]" /> Curated picks</span>
                 <span className="inline-flex items-center gap-2"><TrendingUp className="size-3.5 text-[#D4A72C]" /> Trending now</span>
-              </div>
-            </div>
-
-            <div className="agora-card rounded-[24px] p-4">
-              <div className="flex items-center justify-between">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#D4A72C]">This week</p>
-                <span className="rounded-full border border-[#D4A72C]/30 bg-[#D4A72C]/10 px-2 py-1 text-[10px] font-semibold text-[#F0C75E]">Live</span>
-              </div>
-              <div className="mt-4 space-y-3">
-                <div className="rounded-2xl border border-[#2a2f34] bg-[#101316] p-3">
-                  <p className="text-xs text-[#B7BCC3]">Fast movers</p>
-                  <p className="mt-1 text-xl font-bold text-white">4.8k</p>
-                  <p className="mt-1 text-[11px] text-[#9aa3ab]">Orders processed this week</p>
-                </div>
-                <div className="rounded-2xl border border-[#2a2f34] bg-[#101316] p-3">
-                  <p className="text-xs text-[#B7BCC3]">Buyer favorites</p>
-                  <div className="mt-3 space-y-2">
-                    <div className="flex items-center justify-between text-sm"><span className="text-white">Audio gear</span><span className="text-[#F0C75E]">+21%</span></div>
-                    <div className="flex items-center justify-between text-sm"><span className="text-white">Home setup</span><span className="text-[#F0C75E]">+18%</span></div>
-                    <div className="flex items-center justify-between text-sm"><span className="text-white">Travel gear</span><span className="text-[#F0C75E]">+12%</span></div>
-                  </div>
-                </div>
               </div>
             </div>
           </div>

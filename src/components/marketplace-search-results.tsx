@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AlertCircle, LoaderCircle, Search } from 'lucide-react';
+import { AlertCircle, LoaderCircle, RotateCcw, Search } from 'lucide-react';
 import { ProductCard, type ProductCardProduct } from '@/components/product-card';
 import { Button } from '@/components/ui/button';
 import { categories } from '@/lib/data';
 import { createDebouncedTask, DEFAULT_SEARCH_DEBOUNCE_MS, isLatestSearchRequest } from '@/lib/search-timing';
+import { fetchSearchPayload } from '@/lib/search-request';
 
 type SearchResponse = {
   products: ProductCardProduct[];
@@ -44,14 +45,14 @@ function isSearchResponse(value: unknown): value is SearchResponse {
 
 function SearchSkeleton() {
   return (
-    <div role="status" aria-label="Loading search results" className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+    <div aria-hidden="true" className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
       {Array.from({ length: 8 }, (_, index) => (
         <div key={index} className="overflow-hidden rounded-xl border border-[#2a2f34] bg-[#171B1F]">
-          <div className="aspect-square animate-pulse bg-[#24292e]" />
+          <div className="aspect-square bg-[#24292e] motion-safe:animate-pulse motion-reduce:animate-none" />
           <div className="space-y-2 p-3">
-            <div className="h-4 animate-pulse rounded bg-[#24292e]" />
-            <div className="h-4 w-2/3 animate-pulse rounded bg-[#24292e]" />
-            <div className="h-5 w-1/2 animate-pulse rounded bg-[#24292e]" />
+            <div className="h-4 rounded bg-[#24292e] motion-safe:animate-pulse motion-reduce:animate-none" />
+            <div className="h-4 w-2/3 rounded bg-[#24292e] motion-safe:animate-pulse motion-reduce:animate-none" />
+            <div className="h-5 w-1/2 rounded bg-[#24292e] motion-safe:animate-pulse motion-reduce:animate-none" />
           </div>
         </div>
       ))}
@@ -73,8 +74,10 @@ export function MarketplaceSearchResults({
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [truncated, setTruncated] = useState(false);
   const [error, setError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
   const sequence = useRef(0);
   const pageController = useRef<AbortController | null>(null);
   const searchDebouncer = useRef(createDebouncedTask(DEFAULT_SEARCH_DEBOUNCE_MS));
@@ -94,17 +97,17 @@ export function MarketplaceSearchResults({
     setError('');
     setLoading(true);
     setLoadingMore(false);
+    setRetrying(false);
 
     searchDebouncer.current.schedule(async () => {
       try {
         const params = new URLSearchParams({ q: normalizedQuery, limit: '24', sort });
         if (categoryId) params.set('category', categoryId);
-        const response = await fetch(`/api/search?${params.toString()}`, {
-          cache: 'no-store',
-          signal: controller.signal,
-          headers: { Accept: 'application/json' },
-        });
-        const payload: unknown = await response.json();
+        const { response, payload } = await fetchSearchPayload(
+          `/api/search?${params.toString()}`,
+          controller.signal,
+          { onRetry: () => { if (active) setRetrying(true); } },
+        );
         if (!response.ok) {
           const message = payload && typeof payload === 'object' && 'error' in payload && typeof payload.error === 'string'
             ? payload.error
@@ -126,7 +129,10 @@ export function MarketplaceSearchResults({
           setError(requestError instanceof Error ? requestError.message : 'Search could not be completed.');
         }
       } finally {
-        if (active && isLatestSearchRequest(requestId, sequence.current, controller.signal)) setLoading(false);
+        if (active && isLatestSearchRequest(requestId, sequence.current, controller.signal)) {
+          setLoading(false);
+          setRetrying(false);
+        }
       }
     });
 
@@ -136,7 +142,7 @@ export function MarketplaceSearchResults({
       controller.abort();
       if (pageController.current === controller) pageController.current = null;
     };
-  }, [query, categoryId, sort]);
+  }, [query, categoryId, sort, retryKey]);
 
   const loadMore = async () => {
     if (!nextCursor || loadingMore) return;
@@ -149,12 +155,10 @@ export function MarketplaceSearchResults({
     try {
       const params = new URLSearchParams({ q: query.trim(), limit: '24', sort, cursor: nextCursor });
       if (categoryId) params.set('category', categoryId);
-      const response = await fetch(`/api/search?${params.toString()}`, {
-        cache: 'no-store',
-        signal: controller.signal,
-        headers: { Accept: 'application/json' },
-      });
-      const payload: unknown = await response.json();
+      const { response, payload } = await fetchSearchPayload(
+        `/api/search?${params.toString()}`,
+        controller.signal,
+      );
       if (!response.ok) {
         const message = payload && typeof payload === 'object' && 'error' in payload && typeof payload.error === 'string'
           ? payload.error
@@ -197,15 +201,27 @@ export function MarketplaceSearchResults({
   };
 
   const selectedCategory = categories.find((category) => category.id === categoryId);
+  const retrySearch = () => {
+    if (products.length > 0 && nextCursor) {
+      void loadMore();
+      return;
+    }
+    setRetryKey((current) => current + 1);
+  };
 
   return (
-    <section className="mt-4" aria-live="polite">
+    <section className="mt-4" aria-busy={loading || loadingMore}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-base font-semibold text-white">Results for “{query}”</h1>
-          <p className="mt-1 text-xs text-[#9299A1]">
+          <p className="mt-1 text-xs text-[#9299A1]" role="status" aria-live="polite" aria-atomic="true">
             {selectedCategory ? `${selectedCategory.name} · ` : ''}
-            {loading ? 'Searching listings…' : truncated ? `${products.length} loaded; more may match` : `${products.length} of ${resultCount} products loaded`}
+            {loading
+              ? retrying ? 'Search is temporarily unavailable; retrying…' : 'Searching listings…'
+              : loadingMore ? `${products.length} products loaded; loading more…`
+                : error ? ''
+                  : truncated ? `${products.length} loaded; more may match`
+                    : `${products.length} of ${resultCount} products loaded`}
           </p>
         </div>
         <Link href="/search" className="text-xs font-medium text-primary hover:underline">Clear search</Link>
@@ -238,9 +254,13 @@ export function MarketplaceSearchResults({
       </nav>
 
       {error && (
-        <div role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-100">
+        <div role="alert" className="mb-4 flex flex-wrap items-start gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-100">
           <AlertCircle className="mt-0.5 size-4 shrink-0" />
-          <p>{error}</p>
+          <p className="min-w-0 flex-1">{error}</p>
+          <Button type="button" variant="outline" onClick={retrySearch} className="min-h-9 border-red-200/30 bg-transparent text-red-50 hover:bg-red-100/10">
+            <RotateCcw className="mr-2 size-4" />
+            Try again
+          </Button>
         </div>
       )}
 
