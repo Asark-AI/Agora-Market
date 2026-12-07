@@ -21,6 +21,7 @@ import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { MobileNav } from '@/app/super/components/mobile-nav';
 import { useAuth, useUser } from '@/app/super/firebase';
 import { useEffect, useState } from 'react';
+import { SuperDashboardSkeleton } from '@/app/super/components/super-dashboard-skeleton';
 
 const dashboardPath = '/super/app/dashboard';
 
@@ -62,64 +63,38 @@ const mainSettingsItems = [
   { href: `${dashboardPath}/resources`, label: 'Resources', icon: FileText },
 ];
 
-function AdminShellLoading() {
-  return (
-    <div className="admin-workspace dark min-h-screen w-full" role="status" aria-busy="true">
-      <span className="sr-only">Verifying secure admin access...</span>
-      <aside className="admin-sidebar" aria-hidden="true">
-        <div className="admin-brand">
-          <div className="h-10 w-10 animate-pulse rounded-xl bg-white/10" />
-          <div className="space-y-2">
-            <div className="h-3 w-24 animate-pulse rounded bg-white/10" />
-            <div className="h-2 w-16 animate-pulse rounded bg-white/5" />
-          </div>
-        </div>
-        <div className="admin-sidebar-nav space-y-3">
-          <div className="mb-5 h-2 w-20 animate-pulse rounded bg-white/5" />
-          {Array.from({ length: 10 }).map((_, index) => (
-            <div key={index} className="h-10 animate-pulse rounded-xl bg-white/5" />
-          ))}
-        </div>
-      </aside>
-      <div className="admin-main-frame">
-        <header className="admin-topbar" aria-hidden="true">
-          <div className="h-3 w-44 animate-pulse rounded bg-white/10" />
-          <div className="h-10 w-10 animate-pulse rounded-full bg-white/10" />
-        </header>
-        <main className="admin-content space-y-8" aria-hidden="true">
-          <div className="space-y-3">
-            <div className="h-8 w-64 max-w-full animate-pulse rounded bg-white/10" />
-            <div className="h-4 w-96 max-w-full animate-pulse rounded bg-white/5" />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <div key={index} className="h-32 animate-pulse rounded-2xl border border-white/5 bg-white/[0.03]" />
-            ))}
-          </div>
-          <div className="grid gap-5 xl:grid-cols-2">
-            <div className="h-80 animate-pulse rounded-2xl border border-white/5 bg-white/[0.03]" />
-            <div className="h-80 animate-pulse rounded-2xl border border-white/5 bg-white/[0.03]" />
-          </div>
-        </main>
-      </div>
-    </div>
-  );
-}
-
 export function SuperDashboardShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { user, loading } = useUser();
   const auth = useAuth();
+  const [authWaitExpired, setAuthWaitExpired] = useState(false);
   const [verifiedAdminUid, setVerifiedAdminUid] = useState<string | null>(null);
   const [accessCheckFailed, setAccessCheckFailed] = useState(false);
   const [verificationAttempt, setVerificationAttempt] = useState(0);
 
   useEffect(() => {
+    if (!loading) {
+      setAuthWaitExpired(false);
+      return;
+    }
+
+    const timeout = window.setTimeout(() => setAuthWaitExpired(true), 15_000);
+    return () => window.clearTimeout(timeout);
+  }, [loading]);
+
+  useEffect(() => {
     if (loading) return;
 
     let active = true;
+    let checkTimedOut = false;
+    const abortController = new AbortController();
+    const timeoutId = window.setTimeout(() => {
+      checkTimedOut = true;
+      abortController.abort();
+      if (active) setAccessCheckFailed(true);
+    }, 15_000);
     setVerifiedAdminUid(null);
     setAccessCheckFailed(false);
 
@@ -127,11 +102,12 @@ export function SuperDashboardShell({ children }: { children: React.ReactNode })
       router.replace('/admin/sign-in');
       return () => {
         active = false;
+        window.clearTimeout(timeoutId);
       };
     }
 
     void user.getIdTokenResult().then(async ({ claims }) => {
-      if (!active) return;
+      if (!active || checkTimedOut) return;
       if (claims.role === 'super_admin' && claims.email_verified === true) {
         setVerifiedAdminUid(user.uid);
         return;
@@ -140,18 +116,23 @@ export function SuperDashboardShell({ children }: { children: React.ReactNode })
       const response = await fetch('/api/admin/auth/session', {
         method: 'DELETE',
         cache: 'no-store',
+        signal: abortController.signal,
       });
+      if (!active || checkTimedOut) return;
       if (!response.ok) throw new Error('Could not clear the unverified admin session.');
       await auth.signOut();
+      if (!active || checkTimedOut) return;
       router.replace('/admin/sign-in');
     }).catch((error: unknown) => {
-      if (!active) return;
+      if (!active || checkTimedOut) return;
       console.error('Unable to verify Super Admin client access.', error);
       setAccessCheckFailed(true);
-    });
+    }).finally(() => window.clearTimeout(timeoutId));
 
     return () => {
       active = false;
+      abortController.abort();
+      window.clearTimeout(timeoutId);
     };
   }, [auth, loading, user, router, verificationAttempt]);
 
@@ -176,8 +157,30 @@ export function SuperDashboardShell({ children }: { children: React.ReactNode })
     );
   }
 
+  if (loading && authWaitExpired) {
+    return (
+      <div className="admin-workspace dark flex min-h-screen flex-col items-center justify-center gap-3 px-5 text-center text-sm text-muted-foreground" role="alert">
+        <p>Admin authentication is taking longer than expected.</p>
+        <button
+          type="button"
+          className="rounded-md border px-3 py-2 text-foreground"
+          onClick={() => window.location.reload()}
+        >
+          Reload admin workspace
+        </button>
+        <button
+          type="button"
+          className="rounded-md border px-3 py-2 text-foreground"
+          onClick={() => router.replace('/admin/sign-in')}
+        >
+          Return to admin sign in
+        </button>
+      </div>
+    );
+  }
+
   if (loading || !user || verifiedAdminUid !== user.uid) {
-    return <AdminShellLoading />;
+    return <SuperDashboardSkeleton label="Verifying secure admin access" />;
   }
 
   const isMarketingPage = pathname.startsWith(`${dashboardPath}/marketing`);

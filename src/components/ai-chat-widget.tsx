@@ -81,26 +81,32 @@ export function AiChatWidget({ seller }: AiChatWidgetProps) {
 
   return (
     <>
-      <div className="fixed bottom-4 right-4 z-50">
+      <div className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-4 z-50 md:bottom-4">
         <Button
           size="icon"
           className="rounded-full w-14 h-14 shadow-lg"
           onClick={() => setIsOpen(!isOpen)}
+          aria-label={isOpen ? 'Close store assistant' : 'Open store assistant'}
+          aria-expanded={isOpen}
         >
           {isOpen ? <X className="size-6" /> : <Bot className="size-6" />}
         </Button>
       </div>
 
       {isOpen && (
-        <Card className="fixed bottom-20 right-4 z-50 w-80 h-96 flex flex-col shadow-xl">
+        <Card
+          role="dialog"
+          aria-label={`${seller.name} assistant chat`}
+          className="fixed inset-x-4 bottom-[calc(10rem+env(safe-area-inset-bottom))] z-50 mx-auto flex h-96 max-h-[calc(100dvh-12rem-env(safe-area-inset-bottom))] w-auto max-w-sm flex-col shadow-xl md:inset-x-auto md:bottom-20 md:right-4 md:mx-0 md:max-h-[calc(100dvh-6rem)] md:w-80"
+        >
           <CardHeader className="flex flex-row items-center gap-3 bg-secondary p-4">
              <AppLogo className="size-8 text-primary" />
-            <div>
-              <h3 className="font-semibold text-base">{seller.name} Assistant</h3>
+            <div className="min-w-0">
+              <h3 className="truncate font-semibold text-base">{seller.name} Assistant</h3>
               <p className="text-xs text-muted-foreground">Powered by AI</p>
             </div>
           </CardHeader>
-          <CardContent className="flex-grow p-0">
+          <CardContent className="min-h-0 flex-grow p-0">
             <ScrollArea className="h-full">
               <div className="p-4 space-y-4" ref={scrollAreaRef}>
                 {messages.map((msg, index) => (
@@ -137,6 +143,7 @@ export function AiChatWidget({ seller }: AiChatWidgetProps) {
           <CardFooter className="p-2 border-t">
             <form onSubmit={handleSubmit} className="flex w-full gap-2">
               <Input
+                className="min-w-0 flex-1"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Ask a question..."

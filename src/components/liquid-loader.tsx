@@ -2,32 +2,19 @@
 
 import { cn } from "@/lib/utils";
 import type { HTMLAttributes } from "react";
+import { LoadingSpinner } from '@/components/agora-loading';
 
-export function LiquidLoader(props: HTMLAttributes<HTMLDivElement>) {
-  const colors = [
-    'hsl(var(--chart-1))',
-    'hsl(var(--chart-2))',
-    'hsl(var(--chart-3))',
-    'hsl(var(--chart-4))',
-    'hsl(var(--chart-5))',
-  ];
-  const delays = ['0s', '0.1s', '0.2s', '0.3s', '0.4s'];
-
+export function LiquidLoader(props: HTMLAttributes<HTMLSpanElement>) {
+  const { className, ...restProps } = props;
   return (
-    <div className={cn("flex h-5 items-end gap-[6px]", props.className)} {...props}>
-      <title>Loading...</title>
-      {delays.map((delay, index) => (
-        <div
-          key={index}
-          className="relative h-2 w-2 overflow-hidden rounded-full animate-wave"
-          style={{
-            animationDelay: delay,
-            backgroundColor: colors[index],
-          }}
-        >
-          <div className="pointer-events-none absolute inset-0 rounded-full bg-white/20 shimmer-overlay" />
-        </div>
-      ))}
-    </div>
+    <span
+      role="status"
+      aria-live="polite"
+      aria-label="Loading"
+      className={cn('inline-flex size-5 items-center justify-center', className)}
+      {...restProps}
+    >
+      <LoadingSpinner size="sm" />
+    </span>
   );
 }

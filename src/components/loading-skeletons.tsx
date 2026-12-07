@@ -40,11 +40,7 @@ export function CategoryNavigationSkeleton() {
 
 export function ProductDetailsSkeleton() {
   return (
-    <>
-      <p className="sr-only" role="status" aria-live="polite">
-        Loading product details
-      </p>
-      <div className="space-y-5" aria-busy="true" aria-hidden="true">
+      <div className="space-y-5" aria-hidden="true">
         <div className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr] lg:gap-8">
           <div className="-mx-3 space-y-0 sm:-mx-4 lg:mx-0">
             <Skeleton className="aspect-square w-full rounded-none border-0 bg-[#171B1F]" />
@@ -71,13 +67,13 @@ export function ProductDetailsSkeleton() {
           <Skeleton className="h-24 w-full rounded-2xl border border-[#2a2f34] bg-[#171B1F]" />
         </div>
       </div>
-    </>
   );
 }
 
 export function DashboardSkeleton() {
   return (
-    <div className="space-y-6 p-4 sm:p-6" aria-busy="true" aria-label="Loading dashboard">
+    <div className="space-y-6 p-4 sm:p-6" aria-busy="true">
+      <span className="sr-only" role="status" aria-live="polite">Loading dashboard data</span>
       <div className="space-y-2"><Skeleton className="h-8 w-52 bg-[#2a2f34]" /><Skeleton className="h-4 w-72 max-w-full bg-[#2a2f34]" /></div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {Array.from({ length: 4 }).map((_, index) => (
@@ -115,7 +111,8 @@ export function DashboardSkeleton() {
 
 export function DashboardOverviewSkeleton() {
   return (
-    <div className="space-y-5 pb-20" aria-busy="true" aria-label="Loading business overview">
+    <div className="space-y-5 pb-20" aria-busy="true">
+      <span className="sr-only" role="status" aria-live="polite">Loading business overview</span>
       <div className="space-y-2"><Skeleton className="h-4 w-40 bg-[#2a2f34]" /><Skeleton className="h-8 w-64 max-w-full bg-[#2a2f34]" /></div>
       <div className="grid grid-cols-2 gap-3">
         {Array.from({ length: 2 }).map((_, index) => (
@@ -147,5 +144,17 @@ export function DashboardOverviewSkeleton() {
 }
 
 export function OrdersSkeleton() {
-  return <div className="space-y-4" aria-busy="true" aria-label="Loading orders">{Array.from({ length: 4 }).map((_, index) => <div key={index} className="border border-[#1d2227] bg-[#12161a] p-4"><div className="flex justify-between"><Skeleton className="h-5 w-32 bg-[#2a2f34]" /><Skeleton className="h-5 w-20 bg-[#2a2f34]" /></div><Skeleton className="mt-5 h-4 w-3/5 bg-[#2a2f34]" /><Skeleton className="mt-3 h-4 w-2/5 bg-[#2a2f34]" /><Skeleton className="mt-5 h-10 w-full bg-[#2a2f34]" /></div>)}</div>;
+  return (
+    <div className="space-y-4" aria-busy="true">
+      <span className="sr-only" role="status" aria-live="polite">Loading orders</span>
+      {Array.from({ length: 4 }).map((_, index) => (
+        <div key={index} className="border border-[#1d2227] bg-[#12161a] p-4">
+          <div className="flex justify-between"><Skeleton className="h-5 w-32 bg-[#2a2f34]" /><Skeleton className="h-5 w-20 bg-[#2a2f34]" /></div>
+          <Skeleton className="mt-5 h-4 w-3/5 bg-[#2a2f34]" />
+          <Skeleton className="mt-3 h-4 w-2/5 bg-[#2a2f34]" />
+          <Skeleton className="mt-5 h-10 w-full bg-[#2a2f34]" />
+        </div>
+      ))}
+    </div>
+  );
 }

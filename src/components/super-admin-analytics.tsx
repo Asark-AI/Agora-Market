@@ -469,9 +469,9 @@ export function SuperAdminAnalytics({ initialSection = 'overview' }: {
             aria-label="Refresh analytics"
             title="Refresh analytics"
             onClick={refresh}
-            disabled={isLoading}
+            isLoading={isLoading}
           >
-            <RefreshCw className={`size-4 ${isLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw className="size-4" />
           </Button>
         </div>}
       </header>

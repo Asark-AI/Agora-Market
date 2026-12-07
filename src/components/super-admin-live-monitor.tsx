@@ -11,6 +11,7 @@ import {
   RefreshCw,
   Users,
 } from 'lucide-react';
+import { LoadingSpinner } from '@/components/agora-loading';
 import {
   Area,
   AreaChart,
@@ -162,15 +163,15 @@ export function SuperAdminLiveMonitor() {
           </div>
           <div className="flex items-center gap-2">
             <span className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[9px] font-semibold uppercase tracking-wider ${connectionFresh ? 'border-emerald-400/25 bg-emerald-400/[0.06] text-emerald-300' : 'border-amber-300/20 bg-amber-300/[0.05] text-amber-200'}`}>
-              <span className={`size-1.5 rounded-full ${connectionFresh ? 'animate-pulse bg-emerald-400' : 'bg-amber-300'}`} />
+              <span className={`size-1.5 rounded-full ${connectionFresh ? 'motion-safe:animate-pulse bg-emerald-400' : 'bg-amber-300'}`} />
               {connectionFresh ? 'Connected' : error ? 'Unavailable' : loading ? 'Connecting' : 'Waiting'}
             </span>
             <button type="button" onClick={() => setPaused((value) => !value)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.02] px-2 text-[10px] text-slate-300 transition hover:border-amber-300/30 hover:text-amber-100">
               {paused ? <CirclePlay className="size-3.5" /> : <CirclePause className="size-3.5" />}
               {paused ? 'Resume' : 'Pause'}
             </button>
-            <button type="button" aria-label="Refresh live presence" onClick={() => void refresh()} disabled={loading} className="inline-flex size-8 items-center justify-center rounded-md border border-white/10 bg-white/[0.02] text-slate-300 transition hover:border-amber-300/30 hover:text-amber-100 disabled:opacity-50">
-              <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <button type="button" aria-label={loading ? 'Refreshing live presence' : 'Refresh live presence'} aria-busy={loading} onClick={() => void refresh()} disabled={loading} className="inline-flex size-8 items-center justify-center rounded-md border border-white/10 bg-white/[0.02] text-slate-300 transition hover:border-amber-300/30 hover:text-amber-100 disabled:opacity-50">
+              {loading ? <LoadingSpinner size="sm" /> : <RefreshCw className="size-3.5" />}
             </button>
           </div>
         </div>

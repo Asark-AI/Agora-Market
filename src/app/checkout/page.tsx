@@ -6,7 +6,9 @@ import { useAuth } from '@/hooks/use-auth';
 import { useCart } from '@/hooks/use-cart';
 import { useToast } from '@/hooks/use-toast';
 import { SiteHeader } from '@/components/site-header';
-import { LiquidLoader } from '@/components/liquid-loader';
+import { LoadingRegion } from '@/components/agora-loading';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
 import { ArrowLeft, Banknote, CreditCard, MapPin, Wallet } from 'lucide-react';
 import Link from 'next/link';
 
@@ -131,7 +133,20 @@ export default function CheckoutPage() {
     }
   };
 
-  if (selectedIds === null) return <main className="min-h-screen bg-background" />;
+  if (selectedIds === null) return (
+    <>
+      <SiteHeader />
+      <LoadingRegion label="Preparing checkout">
+        <main className="min-h-screen bg-background pb-28">
+          <div className="mx-auto max-w-3xl space-y-5 px-4 py-5 sm:px-6 sm:py-8">
+            <Skeleton className="h-20 w-full rounded-2xl" />
+            <Skeleton className="h-64 w-full rounded-2xl" />
+            <Skeleton className="h-44 w-full rounded-2xl" />
+          </div>
+        </main>
+      </LoadingRegion>
+    </>
+  );
   if (!checkoutItems.length) return <><SiteHeader /><main className="mx-auto max-w-lg px-5 py-20 text-center"><div className="agora-card rounded-2xl px-6 py-10"><h1 className="text-xl font-semibold">No items selected</h1><p className="mt-2 text-sm text-muted-foreground">Return to your cart and choose the items to check out.</p><Link href="/cart" className="mt-5 inline-flex h-11 items-center rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground">Back to cart</Link></div></main></>;
 
   return (
@@ -163,7 +178,7 @@ export default function CheckoutPage() {
           <section className="agora-card mt-5 rounded-2xl px-4 py-5 sm:px-6"><h2 className="text-xs font-semibold uppercase tracking-[0.12em]">Order summary</h2><div className="mt-3 space-y-2 text-sm"><div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span className="tabular-nums">{money(subtotal)}</span></div><div className="flex justify-between"><span className="text-muted-foreground">Delivery</span><span className="text-xs text-muted-foreground">Seller confirms before dispatch</span></div><div className="flex justify-between border-t border-border pt-3 font-semibold"><span>Order total before delivery</span><span className="tabular-nums">{money(subtotal)}</span></div></div></section>
         </div>
       </main>
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_30px_rgba(0,0,0,0.35)] backdrop-blur-sm"><div className="mx-auto flex max-w-3xl items-center gap-4 px-4 py-3 sm:px-6"><div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">Total before delivery</p><p className="text-lg font-semibold tabular-nums">{money(subtotal)}</p></div><button type="button" onClick={placeOrder} disabled={isLoading} className="flex h-12 min-w-44 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-60">{isLoading ? <LiquidLoader /> : choice === 'cash' ? <>Place order <span>→</span></> : <>Pay {money(subtotal)} <span>→</span></>}</button></div></div>
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_30px_rgba(0,0,0,0.35)] backdrop-blur-sm"><div className="mx-auto flex max-w-3xl items-center gap-4 px-4 py-3 sm:px-6"><div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">Total before delivery</p><p className="text-lg font-semibold tabular-nums">{money(subtotal)}</p></div><Button type="button" onClick={placeOrder} isLoading={isLoading} loadingLabel="Processing order" className="h-12 min-w-44 rounded-lg px-4 text-sm font-semibold transition hover:brightness-110">{choice === 'cash' ? <>Place order <span>→</span></> : <>Pay {money(subtotal)} <span>→</span></>}</Button></div></div>
     </>
   );
 }

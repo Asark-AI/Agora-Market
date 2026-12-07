@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { Camera, Heart, LoaderCircle, Search, ShoppingBag, Sparkles, UserRound, X } from 'lucide-react';
+import { Camera, Heart, Search, ShoppingBag, Sparkles, UserRound, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { LoadingSpinner } from '@/components/agora-loading';
 import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { createDebouncedTask, DEFAULT_SEARCH_DEBOUNCE_MS } from '@/lib/search-timing';
@@ -234,7 +235,7 @@ export function SiteHeader() {
           {selectedSearchCategory && <input type="hidden" name="category" value={selectedSearchCategory} />}
           <div className="relative">
             {suggestionsLoading
-              ? <LoaderCircle aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 animate-spin text-[#F0C75E] md:left-4" />
+              ? <LoadingSpinner size="sm" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#F0C75E] md:left-4" />
               : <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#858B94] md:left-4 md:text-[#B7BCC3]" />}
             <Input
               ref={inputRef}

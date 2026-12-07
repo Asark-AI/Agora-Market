@@ -483,7 +483,7 @@ export default function SuperAdminPage() {
 
         <section className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#17171a] p-3 shadow-[0_16px_38px_-28px_rgba(0,0,0,0.9)] sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full sm:max-w-md"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><Input value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder={`Search ${view === 'overview' ? 'the admin workspace' : view}...`} className="h-10 border-white/10 bg-[#101012] pl-9" /></div>
-          <Button variant="outline" onClick={() => void refresh()} disabled={dataLoading} className="shrink-0"><RefreshCw className={`mr-2 h-4 w-4 ${dataLoading ? 'animate-spin' : ''}`} />Refresh data</Button>
+          <Button variant="outline" onClick={() => void refresh()} isLoading={dataLoading} loadingLabel="Refreshing data" className="shrink-0"><RefreshCw className="mr-2 h-4 w-4" />Refresh data</Button>
         </section>
 
         {view !== 'overview' && (

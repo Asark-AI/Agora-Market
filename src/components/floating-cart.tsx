@@ -49,6 +49,7 @@ export function FloatingCart() {
   const suppressClick = useRef(false);
   const safeAreaBottom = useRef(0);
   const isProductDetail = pathname.startsWith('/product/');
+  const isStorefront = pathname.startsWith('/store/');
   const maximumTop = () =>
     window.innerHeight
     - FLOATING_CART_SIZE
@@ -118,7 +119,9 @@ export function FloatingCart() {
   const ariaLabel = itemCount > 0 ? `Open cart, ${itemCount} ${itemCount === 1 ? 'item' : 'items'}` : 'Open cart';
   const positionClass = isProductDetail
     ? 'bottom-[calc(9rem+env(safe-area-inset-bottom))] md:bottom-20'
-    : 'bottom-[calc(6rem+env(safe-area-inset-bottom))]';
+    : isStorefront
+      ? 'bottom-[calc(10rem+env(safe-area-inset-bottom))]'
+      : 'bottom-[calc(6rem+env(safe-area-inset-bottom))]';
 
   const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) return;

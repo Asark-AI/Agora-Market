@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import NextImage from 'next/image';
+import { AgoraImage } from '@/components/agora-image';
 import { ArrowLeft, BadgeCheck, Check, ChevronLeft, ChevronRight, Heart, Share2, ShieldCheck, ShoppingCart, Star, Store, Truck, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -211,7 +211,7 @@ export function ProductDetailView({ product, relatedProducts }: { product: Store
             className="group relative aspect-square w-full touch-pan-y overflow-hidden bg-[#f3f4f4]"
           >
             <button type="button" data-cart-image-source className="absolute inset-0 size-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1769aa]" onClick={() => setIsImageViewerOpen(true)} aria-label={`Open image gallery for ${product.name}, image ${selectedImageIndex + 1} of ${displayImages.length}`}>
-              <NextImage src={getImageUrl(selectedImage)} alt={product.name} fill priority sizes="(max-width: 1024px) 100vw, 55vw" className="object-contain p-2 transition-transform duration-200 group-hover:scale-[1.015]" />
+              <AgoraImage src={getImageUrl(selectedImage)} alt={product.name} fill priority sizes="(max-width: 1024px) 100vw, 55vw" className="object-contain p-2 transition-transform duration-200 group-hover:scale-[1.015]" />
             </button>
             <div className="absolute inset-x-0 top-0 flex items-center justify-between p-3">
               <button type="button" onClick={(event) => { event.stopPropagation(); router.back(); }} className="inline-flex size-10 items-center justify-center rounded-full bg-white/90 text-foreground shadow-sm" aria-label="Go back"><ArrowLeft className="size-5" /></button>
@@ -224,7 +224,7 @@ export function ProductDetailView({ product, relatedProducts }: { product: Store
           {displayImages.length > 1 && <div className="flex gap-2 overflow-x-auto px-3 py-2 sm:px-4 lg:px-0">
             {displayImages.map((image, index) => (
               <button key={`${image}-${index}`} type="button" onClick={() => setSelectedImageIndex(index)} aria-label={`Show image ${index + 1}`} aria-current={selectedImageIndex === index ? 'true' : undefined} className={`relative size-14 shrink-0 overflow-hidden border bg-white ${selectedImageIndex === index ? 'border-[#d65a24] ring-1 ring-[#d65a24]' : 'border-border'}`}>
-                <NextImage src={getImageUrl(image)} alt={`${product.name}, image ${index + 1}`} fill sizes="56px" loading="lazy" className="object-contain p-0.5" />
+                <AgoraImage src={getImageUrl(image)} alt={`${product.name}, image ${index + 1}`} fill sizes="56px" loading="lazy" className="object-contain p-0.5" />
               </button>
             ))}
           </div>}
@@ -356,7 +356,7 @@ export function ProductDetailView({ product, relatedProducts }: { product: Store
         </div>
       )}
 
-      <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 border-t border-border bg-white/95 px-3 py-2 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur md:bottom-0 md:py-3">
+      <div className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 border-t border-border bg-white/95 px-3 py-2 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur md:bottom-0 md:py-3">
         <div className="mx-auto flex max-w-7xl items-center gap-2">
           <div className="hidden min-w-0 flex-1 sm:block">
             <p className="truncate text-xs font-medium text-muted-foreground">{product.name}</p>
@@ -385,7 +385,7 @@ export function ProductDetailView({ product, relatedProducts }: { product: Store
           </div>
         </div>
         <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden touch-pan-y" onTouchStart={handleGalleryTouchStart} onTouchEnd={handleGalleryTouchEnd} onDoubleClick={() => setIsGalleryZoomed((zoomed) => !zoomed)}>
-          <NextImage src={getImageUrl(selectedImage)} alt={product.name} fill priority={selectedImageIndex === 0} sizes="100vw" className={`object-contain p-1 transition-transform duration-200 ${isGalleryZoomed ? 'scale-[1.75]' : 'scale-100'}`} />
+          <AgoraImage src={getImageUrl(selectedImage)} alt={product.name} fill priority={selectedImageIndex === 0} sizes="100vw" className={`object-contain p-1 transition-transform duration-200 ${isGalleryZoomed ? 'scale-[1.75]' : 'scale-100'}`} />
           {displayImages.length > 1 && <>
             <button type="button" onClick={showPreviousImage} className="absolute left-2 inline-flex size-10 items-center justify-center rounded-full bg-black/35 text-white/80" aria-label="Previous image"><ChevronLeft className="size-6" /></button>
             <button type="button" onClick={showNextImage} className="absolute right-2 inline-flex size-10 items-center justify-center rounded-full bg-black/35 text-white/80" aria-label="Next image"><ChevronRight className="size-6" /></button>

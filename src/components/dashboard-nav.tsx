@@ -36,7 +36,6 @@ import { cn } from '@/lib/utils';
 import { Button } from './ui/button';
 import { useAuth } from '@/hooks/use-auth';
 import { AppLogo } from './app-logo';
-import { usePageLoaderStore } from '@/hooks/use-page-loader';
 
 interface NavItem {
   href: string;
@@ -101,7 +100,6 @@ export function DashboardNav({
 }) {
   const pathname = usePathname();
   const { logOut, sellerOrders, sellerProducts, sellerMessages, user } = useAuth();
-  const { show: showLoader } = usePageLoaderStore();
 
   const unreadMessages = sellerMessages?.filter(m => !m.read && m.senderId !== user?.id).length || 0;
   const draftProducts = sellerProducts?.filter(p => p.status === 'draft').length || 0;
@@ -211,7 +209,6 @@ export function DashboardNav({
   }, [mobileOpen, onMobileOpenChange]);
 
   const handleNavigation = () => {
-    showLoader();
     onMobileOpenChange(false);
   };
 

@@ -11,11 +11,11 @@ import {
   BarChart3,
   Check,
   Clock3,
-  LoaderCircle,
   RefreshCw,
   ShieldCheck,
   Unplug,
 } from 'lucide-react';
+import { LoadingSpinner } from '@/components/agora-loading';
 import type {
   MarketingProvider,
   PublicIntegration,
@@ -274,8 +274,8 @@ export function MarketingIntegrationsPanel({ isSuperAdmin = false }: { isSuperAd
             No campaign or spend figures are shown until a provider returns live data.
           </p>
         </div>
-        <Button variant="outline" onClick={() => void loadIntegrations()} disabled={loading || !sellerId}>
-          {loading ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+        <Button variant="outline" onClick={() => void loadIntegrations()} disabled={!sellerId} isLoading={loading} loadingLabel="Refreshing status">
+          <RefreshCw className="mr-2 h-4 w-4" />
           Refresh status
         </Button>
       </header>
@@ -335,15 +335,18 @@ export function MarketingIntegrationsPanel({ isSuperAdmin = false }: { isSuperAd
         </div>
       )}
 
-      <section aria-label="Available marketing platforms" className="grid gap-5 lg:grid-cols-2">
+      <section aria-label="Available marketing platforms" aria-busy={loading} className="grid gap-5 lg:grid-cols-2">
         {loading ? (
-          [0, 1, 2, 3].map((index) => (
-            <Card key={index} aria-label="Loading integration">
+          <>
+            <span className="sr-only" role="status" aria-live="polite">Loading available marketing platforms</span>
+            {[0, 1, 2, 3].map((index) => (
+            <Card key={index} aria-hidden="true">
               <CardContent className="flex h-52 items-center justify-center">
-                <LoaderCircle className="h-5 w-5 animate-spin text-muted-foreground" />
+                <LoadingSpinner className="text-muted-foreground" />
               </CardContent>
             </Card>
-          ))
+            ))}
+          </>
         ) : (
           integrations.map((integration) => {
             const branding = providerDisplay[integration.provider];
@@ -366,7 +369,7 @@ export function MarketingIntegrationsPanel({ isSuperAdmin = false }: { isSuperAd
                       </div>
                     </div>
                     <Badge variant={active ? 'default' : integration.status === 'error' || integration.status === 'expired' ? 'destructive' : 'outline'} className="shrink-0">
-                      {integration.status === 'syncing' && <LoaderCircle className="mr-1 h-3 w-3 animate-spin" />}
+                      {integration.status === 'syncing' && <LoadingSpinner size="xs" className="mr-1" />}
                       {statusLabels[integration.status]}
                     </Badge>
                   </div>
@@ -394,8 +397,10 @@ export function MarketingIntegrationsPanel({ isSuperAdmin = false }: { isSuperAd
                           variant="outline"
                           onClick={() => updateResource(integration)}
                           disabled={isWorking || !(resourceInputs[integration.provider] || '').trim()}
+                          isLoading={working[integration.provider] === 'save'}
+                          loadingLabel="Saving ID"
                         >
-                          {working[integration.provider] === 'save' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : 'Save ID'}
+                          Save ID
                         </Button>
                       </div>
                       <p className="text-xs text-muted-foreground">
@@ -443,8 +448,8 @@ export function MarketingIntegrationsPanel({ isSuperAdmin = false }: { isSuperAd
 
                   <div className="flex flex-wrap gap-2 border-t pt-4">
                     {connected && (
-                      <Button onClick={() => synchronize(integration)} disabled={isWorking || !integration.resourceId || !integration.configured}>
-                        {working[integration.provider] === 'sync' ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+                      <Button onClick={() => synchronize(integration)} disabled={isWorking || !integration.resourceId || !integration.configured} isLoading={working[integration.provider] === 'sync'} loadingLabel="Syncing live data">
+                        <RefreshCw className="mr-2 h-4 w-4" />
                         Sync live data
                       </Button>
                     )}
@@ -452,13 +457,14 @@ export function MarketingIntegrationsPanel({ isSuperAdmin = false }: { isSuperAd
                       variant={connected ? 'outline' : 'default'}
                       onClick={() => connect(integration)}
                       disabled={isWorking || !integration.configured || !sellerId}
+                      isLoading={working[integration.provider] === 'connect'}
+                      loadingLabel={connected ? 'Reconnecting…' : 'Connecting…'}
                     >
-                      {working[integration.provider] === 'connect' && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}
                       {connected ? 'Reconnect / reauthorize' : `Connect ${integration.name}`}
                     </Button>
                     {connected && (
-                      <Button variant="ghost" onClick={() => disconnect(integration)} disabled={isWorking}>
-                        {working[integration.provider] === 'disconnect' ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Unplug className="mr-2 h-4 w-4" />}
+                      <Button variant="ghost" onClick={() => disconnect(integration)} disabled={isWorking} isLoading={working[integration.provider] === 'disconnect'} loadingLabel="Disconnecting">
+                        <Unplug className="mr-2 h-4 w-4" />
                         Disconnect
                       </Button>
                     )}

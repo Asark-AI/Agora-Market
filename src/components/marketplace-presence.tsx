@@ -194,7 +194,7 @@ export function MarketplacePresence() {
 
   const showConsent = consent === 'unknown' || showSettings;
   return (
-    <aside className="fixed bottom-4 right-4 z-[70] w-[min(24rem,calc(100vw-2rem))]">
+    <aside className={`fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-4 z-[70] max-w-[calc(100vw-2rem)] md:bottom-4 md:left-auto md:right-4 ${showConsent ? 'w-[min(24rem,calc(100vw-2rem))]' : 'w-auto'}`}>
       {showConsent ? (
         <section aria-label="Live presence privacy choice" className="rounded-2xl border border-amber-200/20 bg-[#090b10]/95 p-4 text-slate-200 shadow-2xl shadow-black/50 backdrop-blur-xl">
           <div className="flex items-start gap-3">
@@ -218,15 +218,23 @@ export function MarketplacePresence() {
           </div>
         </section>
       ) : (
-        <div className="rounded-xl border border-white/10 bg-[#090b10]/90 px-3 py-2 text-[11px] text-slate-400 shadow-xl backdrop-blur-xl">
-          <div className="flex items-center justify-between gap-3">
-            <span>{consent === 'allowed' ? 'Optional presence sharing is on' : 'Optional presence sharing is off'}</span>
-            <button type="button" onClick={() => setShowSettings(true)} className="font-medium text-amber-200 hover:text-amber-100">Privacy settings</button>
-          </div>
-          {trackingError && consent === 'allowed' && <p role="alert" className="mt-1 text-[10px] text-rose-300">{trackingError}</p>}
+        <div className="flex max-w-[calc(100vw-2rem)] items-end gap-2">
+          {trackingError && consent === 'allowed' && (
+            <p role="alert" className="rounded-xl border border-rose-500/30 bg-[#090b10]/95 px-3 py-2 text-[11px] leading-4 text-rose-200 shadow-xl backdrop-blur-xl">
+              {trackingError}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowSettings(true)}
+            aria-label="Privacy settings"
+            title="Privacy settings"
+            className="flex size-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-[#090b10]/90 text-amber-200 shadow-xl backdrop-blur-xl transition hover:border-amber-200/40 hover:bg-[#141720]"
+          >
+            <LockKeyhole aria-hidden="true" className="size-4" />
+          </button>
         </div>
       )}
-      <span className="sr-only" aria-live="polite">{trackingError}</span>
     </aside>
   );
 }

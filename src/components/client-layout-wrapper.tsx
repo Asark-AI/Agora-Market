@@ -2,10 +2,7 @@
 'use client';
 
 import { useAuthStore } from '@/hooks/use-auth';
-import { usePageLoaderStore } from '@/hooks/use-page-loader';
-import { useEffect, Suspense, useState } from 'react';
-import { PageLoader } from '@/components/page-loader';
-import { NavigationEvents } from '@/components/navigation-events';
+import { useEffect, useState } from 'react';
 import { NetworkStatus } from '@/components/network-status';
 import { OfflineSync } from '@/components/offline-sync';
 import { MarketplacePresence } from '@/components/marketplace-presence';
@@ -18,7 +15,6 @@ export function ClientLayoutWrapper({ children }: { children: React.ReactNode })
     const init = useAuthStore(state => state.init);
     const initialized = useAuthStore(state => state.initialized);
     const startupError = useAuthStore(state => state.startupError);
-    const { isLoading } = usePageLoaderStore();
     const authState = useAuthStore(state => state.user);
     const firebaseUser = useAuthStore(state => state.firebaseUser);
     const router = useRouter();
@@ -69,13 +65,9 @@ export function ClientLayoutWrapper({ children }: { children: React.ReactNode })
             {showStartupSplash && !splashDismissed && (
                 <AppSplash ready={initialized && !startupError} onDismiss={() => setSplashDismissed(true)} />
             )}
-            {isLoading && <PageLoader overlay />}
             <NetworkStatus />
             <OfflineSync />
             <Toaster />
-            <Suspense fallback={null}>
-                <NavigationEvents />
-            </Suspense>
             <MarketplacePresence />
             {children}
         </>

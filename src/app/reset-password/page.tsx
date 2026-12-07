@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { confirmPasswordReset, verifyPasswordResetCode } from 'firebase/auth';
-import { AlertCircle, Check, Eye, EyeOff, LoaderCircle, LockKeyhole } from 'lucide-react';
+import { AlertCircle, Check, Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import { AuthShell } from '@/components/auth-shell';
 import { AuthFormSkeleton } from '@/components/auth-form-skeleton';
 import { AppLogo } from '@/components/app-logo';
@@ -209,8 +209,8 @@ export default function ResetPasswordPage() {
 
           {error && <p role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"><AlertCircle className="mt-0.5 size-4 shrink-0" />{error}</p>}
 
-          <Button type="submit" className="h-12 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground hover:brightness-110" disabled={submitting || !passwordIsStrong || password !== confirmation}>
-            {submitting ? <><LoaderCircle className="mr-2 size-4 animate-spin" />Updating password…</> : 'Reset Password'}
+          <Button type="submit" className="h-12 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground hover:brightness-110" disabled={!passwordIsStrong || password !== confirmation} isLoading={submitting} loadingLabel="Updating password…">
+            Reset Password
           </Button>
         </form>
       )}

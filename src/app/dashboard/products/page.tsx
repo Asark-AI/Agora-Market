@@ -14,12 +14,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Skeleton } from '@/components/ui/skeleton';
 import { categories } from '@/lib/data';
 import type { Product } from '@/lib/types';
-import { usePageLoaderStore } from '@/hooks/use-page-loader';
 import { DashboardSkeleton } from '@/components/loading-skeletons';
 
 export default function ProductsPage() {
     const { seller, sellerProducts, loading } = useAuth();
-    const { show: showLoader } = usePageLoaderStore();
     const [searchTerm, setSearchTerm] = useState('');
     const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'draft' | 'inactive' | 'scheduled'>('all');
 
@@ -84,7 +82,7 @@ export default function ProductsPage() {
                         <CardTitle className="font-headline text-2xl">Products</CardTitle>
                         <CardDescription>Manage your listings and keep stock moving.</CardDescription>
                     </div>
-                    <Button asChild onClick={showLoader} className="min-h-11 w-full shrink-0 bg-primary text-primary-foreground hover:bg-[#e0b746] sm:w-auto">
+                    <Button asChild className="min-h-11 w-full shrink-0 bg-primary text-primary-foreground hover:bg-[#e0b746] sm:w-auto">
                         <Link href="/dashboard/add-product">
                             <PlusCircle className="mr-2 size-4" />
                             Add product
@@ -109,28 +107,22 @@ export default function ProductsPage() {
                 <div className="flex flex-wrap gap-2">
                     {pageConfig.isStore ? (
                         <>
-                            <Button asChild variant="outline" onClick={showLoader}>
+                            <Button asChild variant="outline">
                                 <Link href="/dashboard/stock">
                                     <ListTree className="mr-2 size-4" /> Manage Inventory
                                 </Link>
                             </Button>
-                            <Button asChild variant="outline" onClick={showLoader}>
-                                <Link href="#">
-                                    <Upload className="mr-2 size-4" /> Bulk Upload
-                                </Link>
+                            <Button type="button" variant="outline" disabled title="Bulk upload is not available yet">
+                                <Upload className="mr-2 size-4" /> Bulk Upload
                             </Button>
                         </>
                     ) : (
                         <>
-                            <Button asChild variant="outline" onClick={showLoader}>
-                                <Link href="#">
-                                    <Calendar className="mr-2 size-4" /> Availability
-                                </Link>
+                            <Button type="button" variant="outline" disabled title="Availability management is not available yet">
+                                <Calendar className="mr-2 size-4" /> Availability
                             </Button>
-                            <Button asChild variant="outline" onClick={showLoader}>
-                                <Link href="#">
-                                    <Tags className="mr-2 size-4" /> Pricing
-                                </Link>
+                            <Button type="button" variant="outline" disabled title="Pricing tools are not available yet">
+                                <Tags className="mr-2 size-4" /> Pricing
                             </Button>
                         </>
                     )}
@@ -156,7 +148,7 @@ export default function ProductsPage() {
                                             <div className="min-w-0"><h3 className="truncate text-sm font-semibold">{product.name}</h3><p className="mt-1 truncate text-xs text-muted-foreground">{getCategoryName(product.categoryId)}</p></div>
                                             <DropdownMenu>
                                                 <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="-mr-2 -mt-2 h-11 w-11 shrink-0" aria-label={`Actions for ${product.name}`}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger>
-                                                <DropdownMenuContent align="end"><DropdownMenuItem asChild onClick={showLoader}><Link href={`/dashboard/products/${product.id}/edit`}><Edit className="mr-2 size-4" />Edit listing</Link></DropdownMenuItem></DropdownMenuContent>
+                                                <DropdownMenuContent align="end"><DropdownMenuItem asChild><Link href={`/dashboard/products/${product.id}/edit`}><Edit className="mr-2 size-4" />Edit listing</Link></DropdownMenuItem></DropdownMenuContent>
                                             </DropdownMenu>
                                         </div>
                                         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
@@ -242,7 +234,7 @@ export default function ProductsPage() {
                                                 </Button>
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent align="end">
-                                                <DropdownMenuItem asChild onClick={showLoader}>
+                                                <DropdownMenuItem asChild>
                                                     <Link href={`/dashboard/products/${product.id}/edit`}>
                                                         <Edit className="mr-2 h-4 w-4" />
                                                         Edit

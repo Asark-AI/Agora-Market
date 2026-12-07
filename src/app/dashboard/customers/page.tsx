@@ -29,13 +29,11 @@ import { format } from 'date-fns';
 import { useAuth } from '@/hooks/use-auth';
 import Link from 'next/link';
 import type { Route } from 'next';
-import { usePageLoaderStore } from '@/hooks/use-page-loader';
 
 export default function CustomersPage() {
     const { seller, sellerCustomers, loading } = useAuth();
     const router = useRouter();
     const [searchTerm, setSearchTerm] = useState('');
-    const { show: showLoader } = usePageLoaderStore();
 
     useEffect(() => {
         if (!loading && !seller) {
@@ -170,7 +168,7 @@ export default function CustomersPage() {
                                         </TableCell>
                                         <TableCell>
                                             <div>
-                                                <a href={`mailto:${customer.email}`} className="text-primary hover:underline" onClick={showLoader}>{customer.email}</a>
+                                                <a href={`mailto:${customer.email}`} className="text-primary hover:underline">{customer.email}</a>
                                                 <p className="text-sm text-muted-foreground">{customer.phone}</p>
                                             </div>
                                         </TableCell>
@@ -190,13 +188,13 @@ export default function CustomersPage() {
                                                     </Button>
                                                 </DropdownMenuTrigger>
                                                 <DropdownMenuContent align="end">
-                                                    <DropdownMenuItem asChild onClick={showLoader}>
+                                                    <DropdownMenuItem asChild>
                                                         <Link href={pageConfig.ordersLink}>
                                                             {pageConfig.orderIcon}
                                                             {pageConfig.ordersLabel}
                                                         </Link>
                                                     </DropdownMenuItem>
-                                                    <DropdownMenuItem asChild onClick={showLoader}>
+                                                    <DropdownMenuItem asChild>
                                                         <Link href="/dashboard/messages">
                                                             <MessageSquare className="mr-2 h-4 w-4" />
                                                             Message Customer
@@ -236,8 +234,8 @@ export default function CustomersPage() {
                                     <div><p className="text-muted-foreground">Last order</p><p className="mt-1 font-medium text-foreground">{format(new Date(customer.lastOrderDate), 'dd MMM, yyyy')}</p></div>
                                 </div>
                                 <div className="flex gap-2">
-                                    <Button asChild variant="outline" className="min-h-11 flex-1 border-border bg-[#171b1f]" onClick={showLoader}><Link href={pageConfig.ordersLink}>{pageConfig.orderIcon}{pageConfig.ordersLabel}</Link></Button>
-                                    <Button asChild variant="outline" className="min-h-11 flex-1 border-border bg-[#171b1f]" onClick={showLoader}><Link href="/dashboard/messages"><MessageSquare className="mr-2 h-4 w-4" />Message</Link></Button>
+                                    <Button asChild variant="outline" className="min-h-11 flex-1 border-border bg-[#171b1f]"><Link href={pageConfig.ordersLink}>{pageConfig.orderIcon}{pageConfig.ordersLabel}</Link></Button>
+                                    <Button asChild variant="outline" className="min-h-11 flex-1 border-border bg-[#171b1f]"><Link href="/dashboard/messages"><MessageSquare className="mr-2 h-4 w-4" />Message</Link></Button>
                                 </div>
                             </article>
                         )) : (

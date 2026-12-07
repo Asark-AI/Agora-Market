@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import Link from 'next/link';
-import { Camera, LoaderCircle, Search, Upload, X } from 'lucide-react';
+import { Camera, Search, Upload, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useCart } from '@/hooks/use-cart';
@@ -191,9 +191,8 @@ export function VisualProductSearch() {
                   <Camera className="mr-2 size-4" />Take photo
                 </label>
                 <input id="visual-search-camera" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={handleFileChange} className="sr-only" />
-                <Button type="submit" disabled={!file || file.size > VISUAL_SEARCH_MAX_BYTES || !isVisualSearchImageType(file.type) || isLoading} className="bg-[#D4A72C] text-[#101316] hover:bg-[#F0C75E]">
-                  {isLoading ? <LoaderCircle className="mr-2 size-4 animate-spin" /> : <Search className="mr-2 size-4" />}
-                  {isLoading ? 'Searching Agora…' : 'Search by image'}
+                <Button type="submit" disabled={!file || file.size > VISUAL_SEARCH_MAX_BYTES || !isVisualSearchImageType(file.type)} isLoading={isLoading} loadingLabel="Searching Agora…" className="bg-[#D4A72C] text-[#101316] hover:bg-[#F0C75E]">
+                  <Search className="mr-2 size-4" />Search by image
                 </Button>
               </div>
             </div>

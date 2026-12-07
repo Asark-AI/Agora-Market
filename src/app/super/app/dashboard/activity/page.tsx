@@ -50,8 +50,8 @@ export default function ActivityPage() {
           <h1 className="text-3xl font-semibold tracking-tight">Admin audit activity</h1>
           <p className="mt-2 text-sm text-slate-400">Recorded Super Admin actions from Agora&apos;s audit log.</p>
         </div>
-        <Button type="button" variant="outline" onClick={() => void refresh()} disabled={loading}>
-          <RefreshCw className={`mr-2 size-4 ${loading ? 'animate-spin' : ''}`} />
+        <Button type="button" variant="outline" onClick={() => void refresh()} isLoading={loading} loadingLabel="Refreshing">
+          <RefreshCw className="mr-2 size-4" />
           Refresh
         </Button>
       </header>

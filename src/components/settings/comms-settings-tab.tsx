@@ -17,7 +17,6 @@ import { LiquidLoader } from '@/components/liquid-loader';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowRight, Bot } from 'lucide-react';
 import Link from 'next/link';
-import { usePageLoaderStore } from '@/hooks/use-page-loader';
 
 const formSchema = z.object({
   contactButtonEnabled: z.boolean(),
@@ -31,7 +30,6 @@ export function CommsSettingsTab() {
     const { seller, updateSeller, loading } = useAuth();
     const { toast } = useToast();
     const [isSaving, setIsSaving] = useState(false);
-    const { show: showLoader } = usePageLoaderStore();
 
     const form = useForm<FormValues>({
         resolver: zodResolver(formSchema),
@@ -175,7 +173,7 @@ export function CommsSettingsTab() {
                                     <p className="text-sm text-muted-foreground">Automate responses and provide instant support.</p>
                                 </div>
                             </div>
-                            <Button asChild variant="outline" className="w-full sm:w-auto" onClick={showLoader}>
+                            <Button asChild variant="outline" className="w-full sm:w-auto">
                                 <Link href="/dashboard/messages">
                                     Configure <ArrowRight className="ml-2 size-4" />
                                 </Link>

@@ -6,6 +6,7 @@ import type { LucideIcon } from 'lucide-react';
 import { ArrowRight, BadgeCheck, CircleAlert, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
 type MetricCardProps = {
@@ -133,7 +134,7 @@ export function SkeletonLoader({ count = 4 }: { count?: number }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {Array.from({ length: count }).map((_, index) => (
-        <div key={index} className="h-28 animate-pulse rounded-2xl border border-border/60 bg-muted/30" />
+        <Skeleton key={index} className="h-28 rounded-2xl border-border/60 bg-muted/30" />
       ))}
     </div>
   );

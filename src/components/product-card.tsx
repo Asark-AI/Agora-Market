@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import NextImage from 'next/image';
+import { AgoraImage } from '@/components/agora-image';
 import { BadgeCheck, Check, Heart, ShoppingCart, Star, Truck } from 'lucide-react';
 import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
@@ -73,7 +73,7 @@ export function ProductCard({
     <article className="group relative flex min-w-0 h-full flex-col overflow-hidden rounded-[var(--radius)] border border-[#2a2f34] bg-[#171B1F]/95 shadow-[0_18px_52px_-36px_rgba(0,0,0,0.75)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#D4A72C]/40 hover:shadow-[0_24px_54px_-28px_rgba(212,167,44,0.35)] active:scale-[0.995]">
       <div className="relative aspect-square overflow-hidden rounded-t-[var(--radius)] bg-[#101316]">
         <Link href={`/product/${buildProductSlug(product)}`} onClick={() => onProductClick?.(product)} className="block h-full w-full" aria-label={`View ${product.name}`}>
-          <NextImage
+          <AgoraImage
             src={getImageUrl(product.images?.[0])}
             alt={product.name}
             fill

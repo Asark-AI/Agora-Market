@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AlertCircle, LoaderCircle, RotateCcw, Search } from 'lucide-react';
+import { AlertCircle, RotateCcw, Search } from 'lucide-react';
 import { ProductCard, type ProductCardProduct } from '@/components/product-card';
 import { Button } from '@/components/ui/button';
+import { LoadingSpinner } from '@/components/agora-loading';
+import { ProductGridSkeleton } from '@/components/loading-skeletons';
 import { categories } from '@/lib/data';
 import { createDebouncedTask, DEFAULT_SEARCH_DEBOUNCE_MS, isLatestSearchRequest } from '@/lib/search-timing';
 import { fetchSearchPayload } from '@/lib/search-request';
@@ -41,23 +43,6 @@ function isSearchResponse(value: unknown): value is SearchResponse {
     && response.resultCount >= 0
     && (typeof response.nextCursor === 'string' || response.nextCursor === null)
     && typeof response.truncated === 'boolean';
-}
-
-function SearchSkeleton() {
-  return (
-    <div aria-hidden="true" className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-      {Array.from({ length: 8 }, (_, index) => (
-        <div key={index} className="overflow-hidden rounded-xl border border-[#2a2f34] bg-[#171B1F]">
-          <div className="aspect-square bg-[#24292e] motion-safe:animate-pulse motion-reduce:animate-none" />
-          <div className="space-y-2 p-3">
-            <div className="h-4 rounded bg-[#24292e] motion-safe:animate-pulse motion-reduce:animate-none" />
-            <div className="h-4 w-2/3 rounded bg-[#24292e] motion-safe:animate-pulse motion-reduce:animate-none" />
-            <div className="h-5 w-1/2 rounded bg-[#24292e] motion-safe:animate-pulse motion-reduce:animate-none" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
 }
 
 export function MarketplaceSearchResults({
@@ -264,7 +249,7 @@ export function MarketplaceSearchResults({
         </div>
       )}
 
-      {loading ? <SearchSkeleton /> : products.length > 0 ? (
+      {loading ? <ProductGridSkeleton count={8} /> : products.length > 0 ? (
         <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
           {products.map((product) => (
             <div key={`${product.sellerId}:${product.id}`} className="min-w-0">
@@ -296,7 +281,7 @@ export function MarketplaceSearchResults({
       {nextCursor && (
         <div className="mt-6 flex justify-center">
           <Button type="button" onClick={() => void loadMore()} disabled={loadingMore} variant="outline" className="border-[#2a2f34] bg-[#171B1F] text-white hover:bg-[#24292e]">
-            {loadingMore ? <><LoaderCircle className="mr-2 size-4 animate-spin" />Loading more</> : 'Load more products'}
+            {loadingMore ? <><LoadingSpinner size="sm" />Loading more</> : 'Load more products'}
           </Button>
         </div>
       )}

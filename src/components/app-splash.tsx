@@ -3,6 +3,8 @@
 import { useAuthStore } from '@/hooks/use-auth';
 import { startupMessage } from '@/lib/app-startup';
 import { useEffect, type TransitionEvent } from 'react';
+import { AppLogo } from '@/components/app-logo';
+import { LoadingSpinner } from '@/components/agora-loading';
 
 interface AppSplashProps {
   ready: boolean;
@@ -37,18 +39,10 @@ export function AppSplash({ ready, onDismiss }: AppSplashProps) {
       aria-hidden={ready}
       onTransitionEnd={handleTransitionEnd}
     >
-      <div className="app-splash-art-frame">
-        <img
-          className="app-splash-art"
-          src="/agora-splash.png"
-          alt=""
-          draggable={false}
-        />
-        <div className="app-splash-overlays" aria-hidden="true">
-          <span className="app-splash-glow app-splash-glow-one" />
-          <span className="app-splash-glow app-splash-glow-two" />
-          <span className="app-splash-particles" />
-        </div>
+      <div className="app-splash-panel">
+        <AppLogo className="app-splash-logo" />
+        <span className="app-splash-brand">Agora Market</span>
+        {!error && <LoadingSpinner size="lg" />}
         <div
           className="app-splash-progress"
           role="progressbar"

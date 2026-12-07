@@ -7,7 +7,7 @@ import dynamic from 'next/dynamic';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { DashboardNav } from '@/components/dashboard-nav';
 import { DashboardHeader } from '@/components/dashboard-header';
-import { PageLoader } from '@/components/page-loader';
+import { PageLoading } from '@/components/agora-loading';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { LayoutDashboard, Package, ShoppingCart, MoreHorizontal } from 'lucide-react';
@@ -25,15 +25,20 @@ export default function AppDashboardLayout({
   const { user, firebaseUser, seller, loading, initDashboardListeners, clearListeners } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
-  const [fallbackTimer, setFallbackTimer] = useState(false);
+  const [authWaitExpired, setAuthWaitExpired] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sessionStatus, setSessionStatus] = useState<'checking' | 'ready' | 'unverified' | 'error'>('checking');
   const [sessionCheckAttempt, setSessionCheckAttempt] = useState(0);
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => setFallbackTimer(true), 3000);
+    if (!loading) {
+      setAuthWaitExpired(false);
+      return;
+    }
+
+    const timeout = window.setTimeout(() => setAuthWaitExpired(true), 15_000);
     return () => window.clearTimeout(timeout);
-  }, []);
+  }, [loading]);
 
   useEffect(() => {
     if (loading) return;
@@ -46,15 +51,28 @@ export default function AppDashboardLayout({
     let active = true;
     setSessionStatus('checking');
 
+    let sessionTimedOut = false;
+    const abortController = new AbortController();
+    const timeoutId = window.setTimeout(() => {
+      sessionTimedOut = true;
+      abortController.abort();
+      if (active) setSessionStatus('error');
+    }, 15_000);
+
     const checkSession = async () => {
       try {
         await firebaseUser.reload();
+        if (!active || sessionTimedOut) return;
         const idToken = await firebaseUser.getIdToken(true);
+        if (!active || sessionTimedOut) return;
         const response = await fetch('/api/auth/session', {
           method: 'POST',
           headers: { Authorization: `Bearer ${idToken}` },
+          signal: abortController.signal,
         });
+        if (!active || sessionTimedOut) return;
         const responseBody: unknown = await response.json().catch(() => null);
+        if (!active || sessionTimedOut) return;
         const sessionResult = responseBody && typeof responseBody === 'object'
           ? responseBody as Record<string, unknown>
           : {};
@@ -76,7 +94,7 @@ export default function AppDashboardLayout({
         }
         if (active) setSessionStatus('ready');
       } catch (error) {
-        if (!active) return;
+        if (!active || sessionTimedOut) return;
         console.error('Seller dashboard session check failed.', {
           name: error instanceof Error ? error.name : 'UnknownError',
           code: typeof error === 'object' && error && 'code' in error
@@ -84,11 +102,17 @@ export default function AppDashboardLayout({
             : undefined,
         });
         setSessionStatus('error');
+      } finally {
+        window.clearTimeout(timeoutId);
       }
     };
 
     void checkSession();
-    return () => { active = false; };
+    return () => {
+      active = false;
+      abortController.abort();
+      window.clearTimeout(timeoutId);
+    };
   }, [user, firebaseUser, loading, router, sessionCheckAttempt]);
 
   useEffect(() => {
@@ -122,8 +146,18 @@ export default function AppDashboardLayout({
     };
   }, []);
 
-  if (loading && !fallbackTimer) {
-    return <PageLoader />;
+  if (loading && !authWaitExpired) {
+    return <PageLoading label="Restoring your seller session" />;
+  }
+
+  if (loading) {
+    return (
+      <div role="alert" className="mx-auto grid min-h-[50svh] max-w-md content-center gap-4 p-6 text-center">
+        <p className="text-sm text-muted-foreground">Agora is taking longer than expected to restore your seller session.</p>
+        <Button onClick={() => window.location.reload()}>Reload Agora</Button>
+        <Button asChild variant="outline"><Link href="/sign-in">Go to sign in</Link></Button>
+      </div>
+    );
   }
 
   if (!user || !firebaseUser || sessionStatus === 'unverified') {
@@ -131,7 +165,7 @@ export default function AppDashboardLayout({
   }
 
   if (sessionStatus === 'checking') {
-    return <PageLoader />;
+    return <PageLoading label="Verifying your seller session" />;
   }
 
   if (sessionStatus === 'error') {
@@ -145,11 +179,7 @@ export default function AppDashboardLayout({
   }
 
   if (!seller) {
-    return (
-      <div className="p-6">
-        <p className="text-sm text-muted-foreground">Preparing your dashboard...</p>
-      </div>
-    );
+    return <PageLoading label="Preparing your Seller Center" />;
   }
 
   const isActive = (href: string) => pathname === href;

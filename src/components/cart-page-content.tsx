@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import { AgoraImage } from '@/components/agora-image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -104,7 +104,7 @@ export function CartPageContent({ recommendations, sellers }: { recommendations:
                     <article key={product.id} className="agora-card grid grid-cols-[20px_80px_minmax(0,1fr)] gap-3 rounded-2xl p-3 sm:grid-cols-[20px_112px_minmax(0,1fr)] sm:gap-4 sm:p-4">
                       <button type="button" aria-label={`${checked ? 'Deselect' : 'Select'} ${product.name}`} aria-pressed={checked} onClick={() => toggleItem(product.id)} className={`mt-1 flex size-5 shrink-0 items-center justify-center rounded border ${checked ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card'}`}>{checked && <Check className="size-3.5" />}</button>
                       <Link href={`/product/${product.id}`} className="relative aspect-square w-20 shrink-0 overflow-hidden rounded-xl bg-muted sm:w-28">
-                        <Image src={getImageUrl(item.images?.[0])} alt={product.name} fill sizes="(max-width: 640px) 80px, 112px" className="object-contain p-1.5" />
+                        <AgoraImage src={getImageUrl(item.images?.[0])} alt={product.name} fill sizes="(max-width: 640px) 80px, 112px" className="object-contain p-1.5" />
                       </Link>
                       <div className="min-w-0 flex-1">
                         <div className="flex min-w-0 items-start justify-between gap-2">
@@ -132,7 +132,7 @@ export function CartPageContent({ recommendations, sellers }: { recommendations:
                 })}
               </section>
 
-              {suggestedProducts.length > 0 && <section className="mt-8"><div className="mb-4 flex items-end justify-between"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Picked for you</p><h2 className="mt-1 text-lg font-semibold">Recommended products</h2></div><Link href="/products" className="rounded px-2 py-1 text-sm font-medium text-primary transition hover:bg-primary/10">See all</Link></div><div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{suggestedProducts.map((product) => <Link key={product.id} href={`/product/${product.id}`} className="agora-card min-w-0 overflow-hidden rounded-xl transition hover:border-primary/40"><div className="relative aspect-square overflow-hidden bg-muted"><Image src={product.images?.[0] || '/placeholder.png'} alt={product.name} fill sizes="(max-width: 640px) 45vw, 220px" className="object-cover" /></div><div className="p-3"><p className="line-clamp-2 min-h-10 text-xs leading-5 text-muted-foreground">{product.name}</p><p className="mt-1 text-sm font-semibold">{money(product.discountPrice ?? product.price)}</p></div></Link>)}</div></section>}
+              {suggestedProducts.length > 0 && <section className="mt-8"><div className="mb-4 flex items-end justify-between"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Picked for you</p><h2 className="mt-1 text-lg font-semibold">Recommended products</h2></div><Link href="/products" className="rounded px-2 py-1 text-sm font-medium text-primary transition hover:bg-primary/10">See all</Link></div><div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{suggestedProducts.map((product) => <Link key={product.id} href={`/product/${product.id}`} className="agora-card min-w-0 overflow-hidden rounded-xl transition hover:border-primary/40"><div className="relative aspect-square overflow-hidden bg-muted"><AgoraImage src={product.images?.[0] || '/placeholder.png'} alt={product.name} fill sizes="(max-width: 640px) 45vw, 220px" className="object-cover" /></div><div className="p-3"><p className="line-clamp-2 min-h-10 text-xs leading-5 text-muted-foreground">{product.name}</p><p className="mt-1 text-sm font-semibold">{money(product.discountPrice ?? product.price)}</p></div></Link>)}</div></section>}
                 </div>
                 <aside className="hidden lg:block" aria-label="Order summary">
                   <div className="agora-card sticky top-6 rounded-2xl p-5">

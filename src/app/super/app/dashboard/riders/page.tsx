@@ -116,7 +116,7 @@ export default function RiderDirectoryPage() {
     <div className="space-y-7">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div><p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b9974e]">People & operations</p><h1 className="mt-2 text-3xl font-semibold text-white">Rider Management</h1><p className="mt-2 text-sm text-neutral-400">Review rider applications, documents, and account status.</p></div>
-        <Button onClick={() => void load()} disabled={loading} variant="outline" className="border-neutral-700 bg-[#171717] text-white"><RefreshCw className={`mr-2 size-4 ${loading ? 'animate-spin' : ''}`} />Refresh</Button>
+        <Button onClick={() => void load()} isLoading={loading} loadingLabel="Refreshing" variant="outline" className="border-neutral-700 bg-[#171717] text-white"><RefreshCw className="mr-2 size-4" />Refresh</Button>
       </header>
 
       <section aria-label="Rider application counts" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, RefreshCw, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { LoadingSpinner } from '@/components/agora-loading';
 import { errorEmitter } from '@/firebase/error-emitter';
 
 const checkInternetReachability = async (): Promise<boolean> => {
@@ -93,13 +94,13 @@ export function NetworkStatus() {
   if (!offline) return null;
 
   return (
-    <div className="fixed inset-x-3 bottom-4 z-[100] mx-auto max-w-md rounded-2xl border border-amber-200 bg-background p-4 shadow-2xl sm:bottom-6">
+    <div className="fixed inset-x-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[100] mx-auto max-w-md rounded-2xl border border-amber-200 bg-background p-4 shadow-2xl md:bottom-6">
       <div role="status" aria-live="polite" className="flex items-start gap-3">
         <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700"><WifiOff className="size-5" /></div>
         <div className="min-w-0 flex-1"><p className="font-semibold">You&apos;re offline</p><p className="mt-1 text-sm text-muted-foreground">Your Agora data is safe. Reconnect to continue shopping, checking orders, or managing your store.</p></div>
         <AlertCircle className="size-4 shrink-0 text-amber-600" />
       </div>
-      <Button type="button" variant="outline" className="mt-4 w-full" onClick={retryConnection} disabled={checking} aria-busy={checking}><RefreshCw className={`mr-2 size-4 ${checking ? 'animate-spin' : ''}`} />{checking ? 'Checking connection...' : 'Try again'}</Button>
+      <Button type="button" variant="outline" className="mt-4 w-full" onClick={retryConnection} isLoading={checking} loadingLabel="Checking connection..."><RefreshCw className="mr-2 size-4" />Try again</Button>
     </div>
   );
 }

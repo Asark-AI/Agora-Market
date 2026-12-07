@@ -37,7 +37,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { format } from 'date-fns';
 import type { Order } from '@/lib/types';
-import { usePageLoaderStore } from '@/hooks/use-page-loader';
 import { PosSystem } from '@/components/pos-system';
 import { OrdersSkeleton } from '@/components/loading-skeletons';
 import React from 'react';
@@ -80,7 +79,6 @@ const OnlineOrdersTab: FC = () => {
     const { seller, sellerOrders, sellerCustomers, loading } = useAuth();
     const [searchTerm, setSearchTerm] = useState('');
     const [statusFilter, setStatusFilter] = useState('all');
-    const { show: showLoader } = usePageLoaderStore();
 
     const filteredOrders = useMemo(() => {
         return sellerOrders.filter(order => {
@@ -108,7 +106,7 @@ const OnlineOrdersTab: FC = () => {
     
     const orderActionsMenu = (orderId: string) => (
         <DropdownMenuContent align="end">
-            <DropdownMenuItem asChild onClick={showLoader}>
+            <DropdownMenuItem asChild>
                 <Link href={`/dashboard/orders/${orderId}` as Route}>
                     <FileText className="mr-2 h-4 w-4" /> View Details
                 </Link>
@@ -130,7 +128,7 @@ const OnlineOrdersTab: FC = () => {
                 </DropdownMenuSubContent></DropdownMenuPortal>
             </DropdownMenuSub>
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild onClick={showLoader}>
+            <DropdownMenuItem asChild>
                 <Link href="/dashboard/messages">
                     <MessageSquare className="mr-2 h-4 w-4" /> Contact Customer
                 </Link>
@@ -212,7 +210,7 @@ const OnlineOrdersTab: FC = () => {
                                     return (
                                         <TableRow key={order.id}>
                                             <TableCell className="font-medium">
-                                                <Link href={`/dashboard/orders/${order.id}` as Route} className="text-primary hover:underline" onClick={showLoader}>
+                                                <Link href={`/dashboard/orders/${order.id}` as Route} className="text-primary hover:underline">
                                                     #{order.id.toUpperCase().slice(0,8)}
                                                 </Link>
                                                 <p className="text-xs text-muted-foreground">{format(new Date(order.date), 'dd MMM, yyyy')}</p>
@@ -266,7 +264,7 @@ const OnlineOrdersTab: FC = () => {
                                         <div className="flex justify-between items-start">
                                             <div>
                                                 <CardTitle className="text-base">
-                                                    <Link href={`/dashboard/orders/${order.id}` as Route} className="text-primary hover:underline" onClick={showLoader}>
+                                                    <Link href={`/dashboard/orders/${order.id}` as Route} className="text-primary hover:underline">
                                                         #{order.id.toUpperCase().slice(0,8)}
                                                     </Link>
                                                 </CardTitle>

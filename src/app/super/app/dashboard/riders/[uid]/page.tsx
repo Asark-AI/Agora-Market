@@ -114,7 +114,7 @@ export default function RiderDetailPage() {
     <div className="space-y-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div><Button asChild variant="ghost" className="-ml-3 text-neutral-300"><Link href="/super/app/dashboard/riders"><ArrowLeft className="mr-2 size-4" />Rider directory</Link></Button><h1 className="mt-2 text-3xl font-semibold text-white">{rider.name || 'Rider application'}</h1><p className="mt-1 font-mono text-xs text-neutral-400">{rider.id}</p></div>
-        <Button onClick={() => void load()} disabled={loading} variant="outline" className="border-neutral-700 bg-[#171717] text-white"><RefreshCw className={`mr-2 size-4 ${loading ? 'animate-spin' : ''}`} />Refresh</Button>
+        <Button onClick={() => void load()} isLoading={loading} loadingLabel="Refreshing" variant="outline" className="border-neutral-700 bg-[#171717] text-white"><RefreshCw className="mr-2 size-4" />Refresh</Button>
       </header>
       {error && <div role="alert" className="rounded-lg border border-red-900 bg-red-950/40 p-3 text-sm text-red-200">{error}</div>}
       {notice && <div role="status" className="rounded-lg border border-emerald-900 bg-emerald-950/30 p-3 text-sm text-emerald-300">{notice}</div>}
